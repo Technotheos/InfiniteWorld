@@ -4,7 +4,7 @@ A **room** is a *map* (an ordered list of missions, as JSON) run by a **server-a
 referee**. Players send intentions ("I clicked", "my text so far is..."). The server decides what
 they mean, times them, scores them, and ranks the result. New room types are new JSON files.
 
-Included rooms (`backend-go/maps/`):
+Included rooms (`backend/maps/`):
 
 | Map                     | Mode        | Missions                                                                    |
 | ----------------------- | ----------- | --------------------------------------------------------------------------- |
@@ -17,7 +17,7 @@ Included rooms (`backend-go/maps/`):
 
 ## Wire it up
 
-**backend-go**: copy `game_*.go` and `maps/`, then in `main.go` (after `InitAuth()`):
+**backend**: copy `game_*.go` and `maps/`, then in `main.go` (after `InitAuth()`):
 
 ```go
 hub, err := NewGameHub()
@@ -109,7 +109,7 @@ scores live in one goroutine per room (no locks, no shared state) · 12 actions/
 ## Tests
 
 ```bash
-cd backend-go && go test -race ./...                        # incl. game_rooms_new_test.go (bazaar + mystery): rules per mission, bots playing a full game, auth, limits
+cd backend && go test -race ./...                        # incl. game_rooms_new_test.go (bazaar + mystery): rules per mission, bots playing a full game, auth, limits
 cd frontend   && npx vite-node src/game/dev/smoke.tsx       # renders all 14 screens and checks their content
 ```
 
@@ -128,9 +128,9 @@ A music and production lab: a shared step sequencer, voice booth, take timeline 
 | `frontend/src/studio/StudioLab.tsx` | Lobby: quick join, new public/private studio, code, invites |
 | `frontend/src/studio/Deck.tsx` | The room. `BeatBay`, `Booth`, `Mixer`, `Lounge` are its panels |
 | `frontend/src/studio/audio.ts` | Synth, beat-locked scheduler, take looper, generated house loops, recorder |
-| `backend-go/studio_room.go` | Server-authoritative room: sequencer, transport, roles, rec state, host controls, queue, publish consent |
-| `backend-go/studio_http.go` | Endpoints, WebSocket, upload, signed media, reports, takedown |
-| `backend-go/studio_audio.go` | Upload pipeline, storage, signing, retention |
+| `backend/studio_room.go` | Server-authoritative room: sequencer, transport, roles, rec state, host controls, queue, publish consent |
+| `backend/studio_http.go` | Endpoints, WebSocket, upload, signed media, reports, takedown |
+| `backend/studio_audio.go` | Upload pipeline, storage, signing, retention |
 
 ## How the shared clock works
 The server stores `(epoch, offset, bpm)`. Every client measures its offset to the server clock with ping/pong
@@ -168,7 +168,7 @@ Serve the frontend with `Permissions-Policy: microphone=(self), camera=(self)`.
 
 What changed, where, and how to check it.
 
-## Server (backend-go)
+## Server (backend)
 - `studio_notes.go` (new): the note list, key and scale lock, instruments, sends, master filter, pattern length, and all validation.
 - `studio_room.go`: new room fields, state snapshot fields, message dispatch, `clear` also clears notes, publish consent counts note authors.
 - `studio_notes_test.go` (new): tests for every new message. Run `go test ./...` (not run here: no Go toolchain was available).
