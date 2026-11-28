@@ -7,7 +7,9 @@
     "test:theory": "node --experimental-strip-types scripts/theory-test.mjs && node --experimental-strip-types scripts/check-theory-parity.mjs",
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:studio": "node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/roll-test.mjs && node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/loudness-test.mjs",
+    "check": "npm run test:theory && npm run test:studio"
   },
   "dependencies": {
     "framer-motion": "^11.0.0",
