@@ -4,6 +4,7 @@ import { loadPrefs } from '../hooks/usePrefs';
 import { Deck } from './Deck';
 import { createStudio, quickStudio, studioInvites, type Invite } from './studioApi';
 import './studio.css';
+import './console.css';
 
 interface Props {
   onExit: () => void;
