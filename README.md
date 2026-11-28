@@ -1,4 +1,4 @@
-# room-engine
+# InfiniteWorld (as of now)
 
 A real-time room app with authentication and WebSockets, built as an alternative to the fakeness of social media.
 
@@ -67,7 +67,7 @@ See [SECURITY.md](SECURITY.md) for the full security model and known limitations
 
  ## Persistence: PostgreSQL
 
-Accounts survive restarts. Users and password hashes live in PostgreSQL, and the Go API talks to it through a small storage layer (`backend-go/store.go`).
+Accounts survive restarts. Users and password hashes live in PostgreSQL, and the Go API talks to it through a small storage layer (`backend/store.go`).
 
 ### What's in the box
 - **Storage layer:** a `UserStore` interface (`Create`, `ByUsername`, `Exists`) with two implementations: `pgStore` (PostgreSQL via `pgx/v5` + `pgxpool`) and `memoryStore` (tests and throwaway dev runs).
@@ -83,14 +83,14 @@ Accounts survive restarts. Users and password hashes live in PostgreSQL, and the
 - The server will not silently fall back to in-memory users. With no database configured it exits, unless you set `ALLOW_MEMORY_STORE=1`.
 
 ### Docker
-`docker-compose.yml` runs Postgres 15 (alpine) bound to `127.0.0.1:5432` only, with a named volume (`pgdata`), a healthcheck and credentials from `.env`. A one-shot `migrate` service applies `db/migrations`. The Go API and the frontend still run on the host; `backend-go/Dockerfile` is empty.
+`docker-compose.yml` runs Postgres 15 (alpine) bound to `127.0.0.1:5432` only, with a named volume (`pgdata`), a healthcheck and credentials from `.env`. A one-shot `migrate` service applies `db/migrations`. The Go API and the frontend still run on the host; `backend/Dockerfile` is empty.
 
 ### Run it
 ```bash
 docker compose up -d postgres
 docker compose run --rm migrate
 
-cd backend-go
+cd backend
 set -a; . ../.env; set +a        # Go does not read .env on its own
 export JWT_SECRET="..."          # >= 32 chars; keep it stable between runs
 go run .                         # expect: "PostgreSQL connected"
@@ -100,7 +100,7 @@ Config: `DATABASE_URL`, or `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB`
 
 ### Tests
 ```bash
-cd backend-go
+cd backend
 TEST_DATABASE_URL='postgres://USER:PASS@127.0.0.1:5432/DB?sslmode=disable' go test ./...
 ```
 These cover the store round-trip, duplicate username and email handling, and signup → server restart → login. Without `TEST_DATABASE_URL` the database tests skip themselves.
@@ -132,5 +132,5 @@ can poke.
 Seven breach cases worked from raw evidence: disk, network, memory, Windows/AD, cloud, blockchain and a finale.
 Code lives in `frontend/src/trace-lab/` (cases are plain data in `cases/`; run `npx tsx` on a validator that
 walks every case if you add or edit evidence). Progress is stored in `localStorage` (`iw.trace.*`).
-The **Desk line** button opens a private `trace-lab` room (`backend-go/maps/trace-lab.json`, voice enabled)
+The **Desk line** button opens a private `trace-lab` room (`backend/maps/trace-lab.json`, voice enabled)
 and reuses the Cursed Relic mic, camera and chat stack. `npm run dev` then open `/preview-trace.html` to see the lab alone.
