@@ -19,4 +19,4 @@ dist/
 
 # Docker volumes
 data/
-backend-go/room-engine-core
+backend/room-engine-core
