@@ -1,4 +1,4 @@
-// Mirrors backend-go/game_protocol.go. Keep the two in sync.
+// Mirrors backend/game_protocol.go. Keep the two in sync.
 
 export type Phase = "lobby" | "countdown" | "briefing" | "playing" | "reveal" | "finished";
 export type MissionKind = "reaction" | "math" | "typing" | "cipher" | "talk" | "bazaar" | "mystery" | "relic";
