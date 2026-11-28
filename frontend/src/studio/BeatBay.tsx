@@ -123,8 +123,9 @@ export function BeatBay({ cells, pattern, trail, members, step, canEdit, send, s
   const swing = pattern.swing;
 
   return (
-    <section className="sp-panel sp-bay" aria-label="Beat Bay">
+    <section id="sp-beats" className="sp-panel sp-bay" aria-label="Beat Bay">
       <header className="sp-panel-h">
+        <span className="sp-idx" aria-hidden="true">01</span>
         <h2>Beat Bay</h2>
         <span className="sp-sub">{canEdit ? 'Click pads. Everyone hears it on the beat.' : 'Listeners can watch the grid; producers edit it.'}</span>
       </header>
