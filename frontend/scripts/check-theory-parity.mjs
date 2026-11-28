@@ -1,11 +1,11 @@
-// The server (backend-go/studio_notes.go) and the client (src/studio/theory.ts) each carry the allowlists for
+// The server (backend/studio_notes.go) and the client (src/studio/theory.ts) each carry the allowlists for
 // scales, instruments and delay divisions. If they drift apart, the client offers choices the server refuses.
 // This compares them.   Run:  node --experimental-strip-types scripts/check-theory-parity.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from '../src/studio/theory.ts';
 
-const go = readFileSync(new URL('../../backend-go/studio_notes.go', import.meta.url), 'utf8');
+const go = readFileSync(new URL('../../backend/studio_notes.go', import.meta.url), 'utf8');
 const block = (name) => {
   const m = go.match(new RegExp(`var ${name} = [^{]*\\{([\\s\\S]*?)\\n\\}`));
   assert.ok(m, `could not find ${name} in studio_notes.go`);
@@ -33,6 +33,8 @@ assert.equal(num('studioMinPitch'), T.PITCH_MIN);
 assert.equal(num('studioMaxPitch'), T.PITCH_MAX);
 assert.equal(num('studioMaxBars'), T.MAX_BARS);
 assert.equal(num('studioMaxNotes'), T.MAX_NOTES);
+assert.equal(num('studioMaxNotesPerTrack'), T.MAX_NOTES_PER_TRACK);
+assert.equal(T.MAX_NOTES, T.MAX_NOTES_PER_TRACK * T.MELODIC_TRACKS.length, 'pattern cap must equal the per-track cap times the track count');
 assert.equal(num('studioMaxNoteBatch'), T.MAX_BATCH);
 
 console.log(`parity ok: ${T.SCALE_IDS.length} scales, ${instr.length} instruments, ${goDivs.length} delay divisions, limits`);
