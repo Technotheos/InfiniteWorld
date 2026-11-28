@@ -62,7 +62,7 @@ export const sendGain = (v: number) => Math.pow(Math.min(100, Math.max(0, v)) / 
 
 /* ---- drum kits ------------------------------------------------------------- */
 
-/** Must match studioKitIDs in backend-go/studio_room.go. The files are rendered by scripts/make-kits.py. */
+/** Must match studioKitIDs in backend/studio_room.go. The files are rendered by scripts/make-kits.py. */
 export const KITS = [
   { id: 'boombap', label: 'Boom Bap' },
   { id: 'trap', label: '808 Trap' },
@@ -144,7 +144,7 @@ let loungeBus: GainNode;
 let noise: AudioBuffer;
 
 /** A synthetic room: stereo noise that fades out and gets darker as it dies, with a 20 ms pre-delay. */
-function makeImpulse(c: BaseAudioContext, sec = 2.8): AudioBuffer {
+export function makeImpulse(c: BaseAudioContext, sec = 2.8): AudioBuffer {
   const sr = c.sampleRate;
   const len = Math.floor(sr * sec);
   const pre = Math.floor(sr * 0.02);
@@ -202,7 +202,7 @@ function buildFx(c: AudioContext) {
   });
 }
 
-function mkNoise(c: BaseAudioContext): AudioBuffer {
+export function mkNoise(c: BaseAudioContext): AudioBuffer {
   const b = c.createBuffer(1, c.sampleRate, c.sampleRate);
   const d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -270,6 +270,8 @@ const kitListeners = new Set<() => void>();
 const emitKits = () => kitListeners.forEach((f) => f());
 
 export const kitStatus = (id: string): KitStatus => kitState.get(id) ?? 'idle';
+/** A loaded kit sample (an AudioBuffer works in any audio context, so an offline render can use it too). */
+export const kitSample = (kitId: string, voiceName: string): AudioBuffer | undefined => kitBuffers.get(kitId)?.get(voiceName);
 export function onKitChange(fn: () => void): () => void {
   kitListeners.add(fn);
   return () => void kitListeners.delete(fn);
@@ -403,10 +405,37 @@ export interface Engine {
   preview: (track: number, step: number, vel?: number) => void;
   /** Audition one pitch on a melodic track's instrument (clicking the roll or its piano keys). */
   previewNote: (track: number, midi: number, vel?: number) => void;
+  /** Everything an offline export needs: the pattern and music as the room has them now, and the takes that are loaded and not muted. */
+  snapshot: () => EngineSnapshot;
+}
+
+export interface EngineSnapshot {
+  pattern: EnginePattern;
+  music: MusicState;
+  bpm: number;
+  takes: { id: string; start_beat: number; buffer: AudioBuffer }[];
 }
 
 /** How long an 808 glide takes, in seconds. */
 const GLIDE_SEC = 0.09;
+
+/** Which 808 notes glide into their neighbour, and which let the previous note go quickly. Shared by live playback and export. */
+export function bassNoteOpts(notes: Note[]): Map<number, NoteOpts> {
+  const bass = notes.filter((n) => n.t === 2).sort((a, b) => a.s - b.s || a.p - b.p);
+  const opts = new Map<number, NoteOpts>();
+  bass.forEach((n, i) => {
+    const prev = i > 0 ? bass[i - 1] : undefined;
+    const next = bass[i + 1];
+    const o: NoteOpts = { glideSec: GLIDE_SEC };
+    if (prev && prev.s + prev.l >= n.s && prev.p !== n.p) o.glideFrom = prev.p; // touching: slide from the last note
+    if (next && n.s + n.l >= next.s && next.p !== n.p) o.legatoNext = true; // ...and let the last one go quickly
+    opts.set(n.id, o);
+  });
+  return opts;
+}
+
+/** How late an off-beat 16th lands, in beats. Swing 50 = 0, 66 = triplet feel, 75 = dotted. */
+export const swingBeats = (step: number, swing: number) => (step % 2 === 1 ? (swing / 100 - 0.5) * 0.5 : 0);
 
 interface Queued {
   note: Note;
@@ -462,16 +491,7 @@ export function createEngine(clock: StudioClock): Engine {
   /** Groups notes by their start step, and works out which 808 notes glide into each other. */
   const buildIndex = () => {
     byStart = new Map();
-    const bass = music.notes.filter((n) => n.t === 2).sort((a, b) => a.s - b.s || a.p - b.p);
-    const opts = new Map<number, NoteOpts>();
-    bass.forEach((n, i) => {
-      const prev = i > 0 ? bass[i - 1] : undefined;
-      const next = bass[i + 1];
-      const o: NoteOpts = { glideSec: GLIDE_SEC };
-      if (prev && prev.s + prev.l >= n.s && prev.p !== n.p) o.glideFrom = prev.p; // touching: slide from the last note
-      if (next && n.s + n.l >= next.s && next.p !== n.p) o.legatoNext = true; // ...and let the last one go quickly
-      opts.set(n.id, o);
-    });
+    const opts = bassNoteOpts(music.notes);
     for (const n of music.notes) {
       const list = byStart.get(n.s) ?? [];
       list.push({ note: n, opts: opts.get(n.id) ?? {} });
@@ -515,7 +535,7 @@ export function createEngine(clock: StudioClock): Engine {
   };
 
   /** How late an off-beat 16th lands, in beats. Swing 50 = 0, 66 = triplet feel, 75 = dotted. */
-  const swingDelay = (step: number) => (step % 2 === 1 ? (pat.swing / 100 - 0.5) * 0.5 : 0);
+  const swingDelay = (step: number) => swingBeats(step, pat.swing);
 
   const tick = () => {
     if (!ctx || ctx.state !== 'running') return;
@@ -611,6 +631,15 @@ export function createEngine(clock: StudioClock): Engine {
       applyMix();
       hit(track, step, c.currentTime + 0.005, vel ?? defaultVel(track, step));
     },
+    snapshot: () => ({
+      pattern: pat,
+      music,
+      bpm: clock.bpm,
+      takes: takes.flatMap((tk) => {
+        const buffer = buffers.get(tk.id);
+        return tk.kind === 'take' && buffer && !muted.has(tk.id) ? [{ id: tk.id, start_beat: tk.start_beat, buffer }] : [];
+      }),
+    }),
     previewNote: (track, midi, vel) => {
       const c = ensureAudio();
       applyMix();
