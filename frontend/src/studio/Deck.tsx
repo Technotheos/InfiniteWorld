@@ -11,6 +11,9 @@ import { SpacePanel } from './SpacePanel';
 import { Booth } from './Booth';
 import { Lounge } from './Lounge';
 import { Mixer } from './Mixer';
+import { ExportPanel } from './ExportPanel';
+import { CreditsPanel } from './CreditsPanel';
+import { SectionRail, BeatPips } from './SectionRail';
 import { fetchAudio, reportItem, studioIce, uploadAudio, type IceConfig, type StudioTake } from './studioApi';
 import { prefersReducedMotion, useBeat } from './useBeat';
 import { useStudio } from './useStudio';
@@ -252,6 +255,7 @@ export function Deck({ code, onLeave, onAuthExpired }: Props) {
         </div>
       )}
 
+      <div className="sp-dock">
       <header className="sp-top">
         <button type="button" className="sp-btn ghost" onClick={tryLeave}>← Leave</button>
         <h1 className="sp-title">Starship Studio</h1>
@@ -261,9 +265,13 @@ export function Deck({ code, onLeave, onAuthExpired }: Props) {
           <i aria-hidden="true" />
           {state.held ? <>Session Held · waiting on {heldNames.join(', ')}</> : 'Session open'}
         </div>
-        <span className="sp-bpm">{state.bpm} BPM{!state.playing && ' · paused'}</span>
+        <BeatPips step={step} playing={state.playing} />
+        <span className="sp-bpm"><b>{state.bpm}</b> BPM{!state.playing && ' · paused'}</span>
         <label className="sp-vol">Master <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => setVolume(Number(e.target.value))} aria-label="Master volume" /></label>
       </header>
+
+      <SectionRail showRecord={canEdit} />
+      </div>
 
       {toast && <div className="sp-toast" role="status">{toast}</div>}
 
@@ -288,8 +296,8 @@ export function Deck({ code, onLeave, onAuthExpired }: Props) {
           <SpacePanel music={music} bpm={state.bpm} canEdit={canEdit} send={send} />
 
           {canEdit && (
-            <section className="sp-panel sp-rec" aria-label="Record a take">
-              <header className="sp-panel-h"><h2>Record</h2><span className="sp-sub">Only you can start your own recording.</span></header>
+            <section id="sp-record" className="sp-panel sp-rec" aria-label="Record a take">
+              <header className="sp-panel-h"><span className="sp-idx" aria-hidden="true">04</span><h2>Record</h2><span className="sp-sub">Only you can start your own recording.</span></header>
               {!pending ? (
                 <div className="sp-rec-row">
                   {!recording ? (
@@ -337,6 +345,9 @@ export function Deck({ code, onLeave, onAuthExpired }: Props) {
             send={send}
             animate={animate}
           />
+
+          <ExportPanel engine={engine} code={code} ready={boarded} />
+          <CreditsPanel instr={music.instr} />
         </div>
 
         <div className="sp-col side">
