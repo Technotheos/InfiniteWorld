@@ -1,7 +1,7 @@
 /* Music theory for the piano roll: keys, scales, chords, progressions, strum and arpeggio.
  * Pure functions, no DOM and no audio, so they run (and are tested) anywhere.
  *
- * Units, same as the server (backend-go/studio_notes.go): pitch is a MIDI number (60 = middle C);
+ * Units, same as the server (backend/studio_notes.go): pitch is a MIDI number (60 = middle C);
  * start and length are in sixteenth-note steps; velocity is 1..127. */
 
 export const PITCH_MIN = 24; // C1: the server refuses anything outside 24..96
@@ -9,7 +9,8 @@ export const PITCH_MAX = 96; // C7
 export const STEPS_PER_BAR = 16;
 export const MAX_BARS = 8;
 export const MIN_BARS = 1;
-export const MAX_NOTES = 256;
+export const MAX_NOTES_PER_TRACK = 256;
+export const MAX_NOTES = 768; // the whole pattern: 3 tracks x 256
 export const MAX_BATCH = 32;
 
 export interface Note {
@@ -56,7 +57,7 @@ export const ROOTS = [
   { id: 11, label: 'B' },
 ] as const;
 
-/** Must match studioScales in backend-go/studio_notes.go (scripts/check-theory-parity.mjs compares them). */
+/** Must match studioScales in backend/studio_notes.go (scripts/check-theory-parity.mjs compares them). */
 export const SCALES: Record<string, { label: string; steps: number[] }> = {
   major: { label: 'Major', steps: [0, 2, 4, 5, 7, 9, 11] },
   minor: { label: 'Minor', steps: [0, 2, 3, 5, 7, 8, 10] },
