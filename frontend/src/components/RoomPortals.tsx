@@ -10,7 +10,7 @@ import { useSocialOptional } from '../social/socialCore';
 /* -------------------------------------------------------------------------- */
 
 export interface Portal {
-  /** Server map id (backend-go/maps/<id>.json). */
+  /** Server map id (backend/maps/<id>.json). */
   id: string;
   code: string; // e.g. "SECTOR 01"
   name: string;
