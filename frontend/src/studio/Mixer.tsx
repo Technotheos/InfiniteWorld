@@ -56,8 +56,9 @@ export function Mixer({ bars, takes, members, you, isHost, clock, peaks, muted, 
   const extra = [...new Set(recordings.map((t) => t.by))].filter((n) => !lanes.some((m) => m.name === n));
 
   return (
-    <section className="sp-panel sp-mixer" aria-label="Mixer Timeline">
+    <section id="sp-mix" className="sp-panel sp-mixer" aria-label="Mixer Timeline">
       <header className="sp-panel-h">
+        <span className="sp-idx" aria-hidden="true">05</span>
         <h2>Mixer Timeline</h2>
         <span className="sp-sub">{bars} bar{bars > 1 ? 's' : ''}, looping. Takes snap to the beat they were recorded on.</span>
       </header>
