@@ -200,7 +200,7 @@ Rules enforced on every admin action:
    through HTTP, so a stolen admin session cannot create more admins:
 
 ```bash
-cd backend-go
+cd backend
 set -a; . ../.env; set +a        # same environment as run.sh (database + JWT_SECRET)
 go run . promote <username>     # make an admin (use this once to bootstrap)
 go run . demote  <username>     # refuses to remove the last active admin
