@@ -8,7 +8,7 @@ Starship Studio plays every melodic instrument two ways:
 Out of the box no packs are installed, so everything uses the synth. Piano and guitar are the ones that need
 recordings to sound convincing; the synthesised versions are a fallback, not the goal.
 
-Instrument ids (must match the server allowlist in `backend-go/studio_notes.go`):
+Instrument ids (must match the server allowlist in `backend/studio_notes.go`):
 `piano`, `epiano`, `pad`, `pluck`, `bell`, `lead`, `sub808`.
 
 ## Licences: check before you ship a sample
