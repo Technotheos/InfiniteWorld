@@ -159,20 +159,25 @@ func TestNoteKeyLockOverlapAndBatches(t *testing.T) {
 		t.Fatal("an oversized batch must be refused")
 	}
 
-	// The room-wide cap: fill the pattern, then one more note is refused.
+	// The per-track cap: fill one track, then one more note on it is refused while another track still accepts.
 	r.mu.Lock()
-	for len(r.notes) < studioMaxNotes {
+	for r.trackNotesLocked(1) < studioMaxNotesPerTrack {
 		r.noteSeq++
 		r.notes = append(r.notes, studioNote{ID: r.noteSeq, T: 1, P: 60, S: 40, L: 1, V: 100, By: "prod"})
 	}
 	r.mu.Unlock()
 	drain(c)
-	r.handle(c["prod"], msg("note_add", map[string]any{"t": 2, "notes": []map[string]any{{"p": 33, "s": 0, "l": 4}}}))
-	if len(notesOf(r)) != studioMaxNotes {
-		t.Fatalf("the note cap was exceeded: %d", len(notesOf(r)))
+	before := len(notesOf(r))
+	r.handle(c["prod"], msg("note_add", map[string]any{"t": 1, "notes": []map[string]any{{"p": 57, "s": 0, "l": 4}}}))
+	if len(notesOf(r)) != before {
+		t.Fatalf("the per-track cap was exceeded: %d", len(notesOf(r)))
 	}
 	if e := lastOfType(c["prod"], "error"); e == nil || e["code"] != "notes_full" {
-		t.Fatalf("the producer should be told the pattern is full, got %v", e)
+		t.Fatalf("the producer should be told the track is full, got %v", e)
+	}
+	r.handle(c["prod"], msg("note_add", map[string]any{"t": 2, "notes": []map[string]any{{"p": 33, "s": 0, "l": 4}}}))
+	if len(notesOf(r)) != before+1 {
+		t.Fatal("a full track must not block the other tracks")
 	}
 }
 
