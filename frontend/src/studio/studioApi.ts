@@ -3,7 +3,7 @@ import { getToken } from '../session';
 import type { Key, Note } from './theory';
 
 /* -------------------------------------------------------------------------- */
-/*  Wire types (match backend-go/studio_room.go)                              */
+/*  Wire types (match backend/studio_room.go)                              */
 /* -------------------------------------------------------------------------- */
 
 export type StudioRole = 'host' | 'producer' | 'listener';
