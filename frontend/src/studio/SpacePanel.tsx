@@ -14,8 +14,9 @@ const channelName = (c: number) => (c < TRACKS.length ? TRACKS[c]!.label : MELOD
 /** Space: the shared reverb and tempo-synced delay, the filter sweep, and a send for every track. */
 export function SpacePanel({ music, bpm, canEdit, send }: Props) {
   return (
-    <section className="sp-panel sp-space" aria-label="Space: reverb, delay and filter">
+    <section id="sp-space" className="sp-panel sp-space" aria-label="Space: reverb, delay and filter">
       <header className="sp-panel-h">
+        <span className="sp-idx" aria-hidden="true">03</span>
         <h2>Space</h2>
         <span className="sp-sub">One shared reverb and echo. Each track sends into them. This is what makes a piano loop sound huge.</span>
       </header>
