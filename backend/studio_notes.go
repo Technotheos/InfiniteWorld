@@ -29,13 +29,20 @@ const (
 	studioMinBars       = 1
 	studioMaxBars       = 8
 	studioDefaultBars   = 4
-	studioMaxNotes      = 256 // per pattern, all three tracks together
 	studioMaxNoteBatch  = 32  // one chord or arpeggio
 	studioMaxNoteDel    = 64
 	studioMinPitch      = 24 // C1
 	studioMaxPitch      = 96 // C7
 	studioDefaultNoteV  = 100
 	studioMaxDelayFB   = 90 // delay feedback, percent
+)
+
+// Note caps. They were one shared 256, which an 8-bar chord part plus melody plus 808 hits quickly, so each
+// track now has its own limit and the pattern limit is their sum (3 x 256). The client mirrors both in
+// theory.ts; scripts/check-theory-parity.mjs compares them.
+const (
+	studioMaxNotesPerTrack = 256
+	studioMaxNotes         = 768
 )
 
 // studioScales is the allowlist of scales: semitone offsets from the key's root. The frontend has the
@@ -145,6 +152,17 @@ func (r *studioRoom) overlapsLocked(n studioNote, skipID int, extra []studioNote
 	return false
 }
 
+// trackNotesLocked counts the notes on one melodic track.
+func (r *studioRoom) trackNotesLocked(t int) int {
+	n := 0
+	for i := range r.notes {
+		if r.notes[i].T == t {
+			n++
+		}
+	}
+	return n
+}
+
 func (r *studioRoom) noteIndexLocked(id int) int {
 	for i := range r.notes {
 		if r.notes[i].ID == id {
@@ -194,10 +212,11 @@ func (r *studioRoom) musicLocked(m *studioMember, typ string, p json.RawMessage,
 			} `json:"notes"`
 		}
 		if !m.bNote.allow() || !decodeStrict(p, &v) || v.T < 0 || v.T >= studioMelodicTracks ||
-			len(v.Notes) < 1 || len(v.Notes) > studioMaxNoteBatch || len(r.notes)+len(v.Notes) > studioMaxNotes {
-			if len(r.notes)+len(v.Notes) > studioMaxNotes {
-				r.errLocked(m, "notes_full", "This pattern is full. Delete a few notes first.", nil)
-			}
+			len(v.Notes) < 1 || len(v.Notes) > studioMaxNoteBatch {
+			return
+		}
+		if len(r.notes)+len(v.Notes) > studioMaxNotes || r.trackNotesLocked(v.T)+len(v.Notes) > studioMaxNotesPerTrack {
+			r.errLocked(m, "notes_full", "This track is full. Delete a few notes first.", nil)
 			return
 		}
 		added := make([]studioNote, 0, len(v.Notes))
