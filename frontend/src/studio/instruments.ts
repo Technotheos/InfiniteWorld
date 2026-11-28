@@ -13,7 +13,7 @@
 
 export type InstrumentStatus = 'idle' | 'loading' | 'ready' | 'failed';
 
-/** Must match studioInstruments in backend-go/studio_notes.go (scripts/check-theory-parity.mjs compares them). */
+/** Must match studioInstruments in backend/studio_notes.go (scripts/check-theory-parity.mjs compares them). */
 export const INSTRUMENT_IDS = ['piano', 'epiano', 'pad', 'pluck', 'bell', 'lead', 'sub808'] as const;
 export type InstrumentId = (typeof INSTRUMENT_IDS)[number];
 export const isInstrumentId = (id: string): id is InstrumentId => (INSTRUMENT_IDS as readonly string[]).includes(id);
@@ -49,6 +49,8 @@ export const instrumentCredit = (id: string): { license: string; credit: string 
   const p = packs.get(id);
   return p ? { license: p.license, credit: p.credit } : null;
 };
+/** Credits for every sample pack that is loaded right now (what the credits panel lists). */
+export const loadedCredits = (): { id: string; license: string; credit: string }[] => [...packs.entries()].map(([id, p]) => ({ id, license: p.license, credit: p.credit }));
 export function onInstrumentChange(fn: () => void): () => void {
   listeners.add(fn);
   return () => void listeners.delete(fn);
