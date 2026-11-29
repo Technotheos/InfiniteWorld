@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { GuideLink } from './Guide';
+import { Menu } from './Menu';
 import { kitStatus, type Engine } from './audio';
 import { channelsWithContent, exportLength, MAX_REPEATS, renderExport, type RenderedFile } from './exportWav';
 import { verdicts, type Meter } from './loudness';
@@ -16,6 +18,11 @@ const TARGETS = [
   { id: 'loud', label: 'Loud (-9 LUFS)', lufs: -9 },
 ] as const;
 
+const TARGET_HINT: Record<string, string> = {
+  off: 'Export exactly what you hear',
+  stream: 'Spotify, Apple Music and YouTube level',
+  loud: 'Louder and denser. Needs headroom',
+};
 const kb = (n: number) => (n > 1_048_576 ? `${(n / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const fmtDb = (x: number) => (Number.isFinite(x) ? x.toFixed(1) : '-∞');
 
@@ -85,6 +92,7 @@ export function ExportPanel({ engine, code, ready }: Props) {
       <header className="sp-panel-h">
         <span className="sp-idx" aria-hidden="true">06</span>
         <h2>Export</h2>
+        <GuideLink topic="export" />
         <span className="sp-sub">Rendered on your device, faster than real time. Nothing is uploaded.</span>
       </header>
 
@@ -102,11 +110,7 @@ export function ExportPanel({ engine, code, ready }: Props) {
           <legend>Length</legend>
           <label className="sp-field">
             Play the loop
-            <select className="sp-kit sp-wide" value={repeats} onChange={(e) => setRepeats(Number(e.target.value))} aria-label="Repeats">
-              {Array.from({ length: Math.min(4, MAX_REPEATS) }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>{n}× · {Math.round(snap.music.bars * n)} bars</option>
-              ))}
-            </select>
+            <Menu label="Repeats" value={repeats} onChange={setRepeats} options={Array.from({ length: Math.min(4, MAX_REPEATS) }, (_, i) => ({ value: i + 1, label: `${i + 1}× · ${Math.round(snap.music.bars * (i + 1))} bars` }))} />
           </label>
           <p className="sp-sub">About {Math.round(secs)} s including the reverb tail.</p>
         </fieldset>
@@ -115,18 +119,19 @@ export function ExportPanel({ engine, code, ready }: Props) {
           <legend>Level</legend>
           <label className="sp-field">
             Loudness
-            <select className="sp-kit sp-wide" value={target} disabled={mode === 'stems'} onChange={(e) => setTarget(e.target.value as typeof target)} aria-label="Loudness target">
-              {TARGETS.map((t) => (
-                <option key={t.id} value={t.id}>{t.label}</option>
-              ))}
-            </select>
+            <Menu label="Loudness target" value={target} disabled={mode === 'stems'} onChange={setTarget} options={TARGETS.map((t) => ({ value: t.id, label: t.label, hint: TARGET_HINT[t.id] }))} />
           </label>
           <label className="sp-field">
             Depth
-            <select className="sp-kit sp-wide" value={bits} onChange={(e) => setBits(Number(e.target.value) as 16 | 24)} aria-label="Bit depth">
-              <option value={16}>16-bit</option>
-              <option value={24}>24-bit</option>
-            </select>
+            <Menu
+              label="Bit depth"
+              value={bits}
+              onChange={setBits}
+              options={[
+                { value: 16 as 16 | 24, label: '16-bit', hint: 'Standard. Smaller files' },
+                { value: 24 as 16 | 24, label: '24-bit', hint: 'More headroom for mixing elsewhere' },
+              ]}
+            />
           </label>
         </fieldset>
       </div>
