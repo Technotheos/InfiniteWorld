@@ -1,4 +1,6 @@
 import { memo, useRef, useState } from 'react';
+import { GuideLink } from './Guide';
+import { Menu } from './Menu';
 import { defaultVel, isDrumTrack, KITS, SWING_MAX, SWING_MIN, TRACKS, VEL_ACCENT, VEL_GHOST, VEL_MAX, VEL_MIN, VEL_NORMAL, type KitStatus } from './audio';
 import { PRODUCER_COLORS, type StudioMember, type StudioSend } from './studioApi';
 import type { PatternState } from './useStudio';
@@ -127,6 +129,7 @@ export function BeatBay({ cells, pattern, trail, members, step, canEdit, send, s
       <header className="sp-panel-h">
         <span className="sp-idx" aria-hidden="true">01</span>
         <h2>Beat Bay</h2>
+        <GuideLink topic="beats" />
         <span className="sp-sub">{canEdit ? 'Click pads. Everyone hears it on the beat.' : 'Listeners can watch the grid; producers edit it.'}</span>
       </header>
 
@@ -210,12 +213,7 @@ export function BeatBay({ cells, pattern, trail, members, step, canEdit, send, s
                   aria-label={`${tr.label} volume`}
                 />
                 {isDrumTrack(t) ? (
-                  <select className="sp-kit" value={kit} disabled={!canEdit} onChange={(e) => send('kit', { t, id: e.target.value })} aria-label={`${tr.label} kit`}>
-                    {!KITS.some((k) => k.id === kit) && <option value={kit}>{kit || 'Kit'}</option>}
-                    {KITS.map((k) => (
-                      <option key={k.id} value={k.id}>{k.label}</option>
-                    ))}
-                  </select>
+                  <Menu label={`${tr.label} kit`} value={kit} disabled={!canEdit} placeholder="Kit" onChange={(id) => send('kit', { t, id })} options={KITS.map((k) => ({ value: k.id, label: k.label }))} />
                 ) : (
                   <span className="sp-kit synth">Synth</span>
                 )}
