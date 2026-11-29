@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Menu } from './Menu';
 import type { MusicState } from './audio';
 import type { StudioSend } from './studioApi';
 import {
@@ -110,11 +111,7 @@ export function ChordTools({ roomKey, music, track, cursor, setCursor, canEdit, 
       <div className="sp-tools">
         <label className="sp-field">
           Length
-          <select className="sp-kit sp-wide" value={len} onChange={(e) => setLen(Number(e.target.value))} aria-label="Chord length">
-            {LENGTHS.map((l) => (
-              <option key={l.steps} value={l.steps}>{l.label}</option>
-            ))}
-          </select>
+          <Menu label="Chord length" value={len} onChange={setLen} options={LENGTHS.map((l) => ({ value: l.steps, label: l.label }))} />
         </label>
         <div className="sp-seg" role="group" aria-label="Chord style">
           {MODES.map((m) => (
@@ -123,12 +120,17 @@ export function ChordTools({ roomKey, music, track, cursor, setCursor, canEdit, 
         </div>
         <label className="sp-field">
           Inversion
-          <select className="sp-kit sp-wide" value={inv} onChange={(e) => setInv(Number(e.target.value))} aria-label="Inversion">
-            <option value={0}>Root</option>
-            <option value={1}>1st</option>
-            <option value={2}>2nd</option>
-            {seventh && <option value={3}>3rd</option>}
-          </select>
+          <Menu
+            label="Inversion"
+            value={inv}
+            onChange={setInv}
+            options={[
+              { value: 0, label: 'Root', hint: 'Chord as written' },
+              { value: 1, label: '1st', hint: 'Lowest note moves up an octave' },
+              { value: 2, label: '2nd', hint: 'Two notes moved up' },
+              ...(seventh ? [{ value: 3, label: '3rd', hint: 'Three notes moved up' }] : []),
+            ]}
+          />
         </label>
         <label className="sp-check sp-inline">
           <input type="checkbox" checked={seventh} onChange={(e) => { setSeventh(e.target.checked); if (!e.target.checked && inv > 2) setInv(0); }} />
