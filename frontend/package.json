@@ -8,8 +8,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test:studio": "node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/roll-test.mjs && node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/loudness-test.mjs",
-    "check": "npm run test:theory && npm run test:studio"
+    "test:studio": "node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/roll-test.mjs && node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/loudness-test.mjs && node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/guide-test.mjs",
+    "check": "npm run test:theory && npm run test:studio",
+    "manual": "node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/make-manual.mjs"
   },
   "dependencies": {
     "framer-motion": "^11.0.0",
