@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { GuideLink } from './Guide';
 import { loopBeatsFor, type StudioClock } from './audio';
 import { PRODUCER_COLORS, type StudioMember, type StudioSend, type StudioTake } from './studioApi';
 
@@ -60,6 +61,7 @@ export function Mixer({ bars, takes, members, you, isHost, clock, peaks, muted, 
       <header className="sp-panel-h">
         <span className="sp-idx" aria-hidden="true">05</span>
         <h2>Mixer Timeline</h2>
+        <GuideLink topic="mixer" />
         <span className="sp-sub">{bars} bar{bars > 1 ? 's' : ''}, looping. Takes snap to the beat they were recorded on.</span>
       </header>
       <div className="sp-lanes">
