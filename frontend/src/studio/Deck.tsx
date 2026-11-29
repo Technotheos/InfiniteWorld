@@ -12,6 +12,8 @@ import { Booth } from './Booth';
 import { Lounge } from './Lounge';
 import { Mixer } from './Mixer';
 import { ExportPanel } from './ExportPanel';
+import { Menu } from './Menu';
+import { Guide, GuideLink, openGuide } from './Guide';
 import { CreditsPanel } from './CreditsPanel';
 import { SectionRail, BeatPips } from './SectionRail';
 import { fetchAudio, reportItem, studioIce, uploadAudio, type IceConfig, type StudioTake } from './studioApi';
@@ -249,6 +251,7 @@ export function Deck({ code, onLeave, onAuthExpired }: Props) {
           <div className="sp-card">
             <h1>Starship Studio</h1>
             <p className="sp-sub">{state.members.length} aboard · {state.bpm} BPM. Audio starts when you board.</p>
+            <button type="button" className="sp-link" onClick={() => openGuide('start')}>New here? Read the quick start</button>
             <button type="button" className="sp-btn big" autoFocus onClick={() => { ensureAudio(); setBoarded(true); }}>Board the deck</button>
             <button type="button" className="sp-link" onClick={leave}>Not now</button>
           </div>
@@ -267,11 +270,14 @@ export function Deck({ code, onLeave, onAuthExpired }: Props) {
         </div>
         <BeatPips step={step} playing={state.playing} />
         <span className="sp-bpm"><b>{state.bpm}</b> BPM{!state.playing && ' · paused'}</span>
+        <button type="button" className="sp-btn ghost small sp-guidebtn" onClick={() => openGuide()} title="How to use the studio" aria-label="Open the studio guide">? Guide</button>
         <label className="sp-vol">Master <input type="range" min={0} max={1} step={0.05} value={volume} onChange={(e) => setVolume(Number(e.target.value))} aria-label="Master volume" /></label>
       </header>
 
       <SectionRail showRecord={canEdit} />
       </div>
+
+      <Guide />
 
       {toast && <div className="sp-toast" role="status">{toast}</div>}
 
@@ -297,7 +303,7 @@ export function Deck({ code, onLeave, onAuthExpired }: Props) {
 
           {canEdit && (
             <section id="sp-record" className="sp-panel sp-rec" aria-label="Record a take">
-              <header className="sp-panel-h"><span className="sp-idx" aria-hidden="true">04</span><h2>Record</h2><span className="sp-sub">Only you can start your own recording.</span></header>
+              <header className="sp-panel-h"><span className="sp-idx" aria-hidden="true">04</span><h2>Record</h2><GuideLink topic="record" /><span className="sp-sub">Only you can start your own recording.</span></header>
               {!pending ? (
                 <div className="sp-rec-row">
                   {!recording ? (
@@ -422,11 +428,16 @@ export function Deck({ code, onLeave, onAuthExpired }: Props) {
       {reporting && (
         <Dialog title={`Report “${reporting.title}”`} onClose={() => setReporting(null)}>
           <label className="sp-check">Reason
-            <select className="sp-input" value={reason} onChange={(e) => setReason(e.target.value as typeof reason)}>
-              <option value="copyright">Copyright: I hold the rights or this copies someone's work</option>
-              <option value="abuse">Abusive or harmful</option>
-              <option value="other">Something else</option>
-            </select>
+            <Menu
+              label="Reason for the report"
+              value={reason}
+              onChange={setReason}
+              options={[
+                { value: 'copyright', label: 'Copyright', hint: 'I hold the rights, or this copies someone\'s work' },
+                { value: 'abuse', label: 'Abusive or harmful' },
+                { value: 'other', label: 'Something else' },
+              ]}
+            />
           </label>
           <textarea className="sp-input" rows={3} maxLength={300} placeholder="Details (optional)" value={detail} onChange={(e) => setDetail(e.target.value)} />
           <div className="sp-rec-row">
