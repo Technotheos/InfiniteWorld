@@ -1,4 +1,6 @@
 import { CHANNELS, filterHz, TRACKS, type MusicState } from './audio';
+import { GuideLink } from './Guide';
+import { Menu } from './Menu';
 import type { StudioSend } from './studioApi';
 import { DELAY_DIVS, delaySeconds, MELODIC_TRACKS } from './theory';
 
@@ -18,6 +20,7 @@ export function SpacePanel({ music, bpm, canEdit, send }: Props) {
       <header className="sp-panel-h">
         <span className="sp-idx" aria-hidden="true">03</span>
         <h2>Space</h2>
+        <GuideLink topic="space" />
         <span className="sp-sub">One shared reverb and echo. Each track sends into them. This is what makes a piano loop sound huge.</span>
       </header>
       <div className="sp-tools">
@@ -27,11 +30,7 @@ export function SpacePanel({ music, bpm, canEdit, send }: Props) {
         </label>
         <label className="sp-field">
           Echo time
-          <select className="sp-kit sp-wide" value={music.dlyDiv} disabled={!canEdit} onChange={(e) => send('fx', { div: e.target.value })} aria-label="Delay time, synced to the tempo">
-            {DELAY_DIVS.map((d) => (
-              <option key={d.id} value={d.id}>{d.label} · {Math.round(delaySeconds(d.id, bpm) * 1000)} ms</option>
-            ))}
-          </select>
+          <Menu label="Delay time, synced to the tempo" value={music.dlyDiv} disabled={!canEdit} onChange={(div) => send('fx', { div })} options={DELAY_DIVS.map((d) => ({ value: d.id, label: d.label, hint: `${Math.round(delaySeconds(d.id, bpm) * 1000)} ms at this tempo` }))} />
         </label>
         <label className="sp-vol">
           Echo repeats {music.dlyFB}%
