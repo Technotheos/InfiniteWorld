@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent as RKeyEvent, type PointerEvent as RPointerEvent } from 'react';
+import { GuideLink } from './Guide';
+import { Menu } from './Menu';
 import {
   boxSelect,
   copyNotes,
@@ -49,6 +51,15 @@ import {
 
 const STEP_W = 22; // px per sixteenth at 100% zoom
 const ZOOMS = [0.5, 0.75, 1, 1.5, 2] as const;
+const INSTRUMENT_HINT: Record<string, string> = {
+  piano: 'Warm, soft. Good for sad chords',
+  epiano: 'Rounded, a little dreamy',
+  pad: 'Slow and wide. Fills the background',
+  pluck: 'Short and plucked, like a guitar',
+  bell: 'Bright and glassy. Good for toplines',
+  lead: 'Sharp synth for melodies',
+  sub808: 'Deep bass that glides between notes',
+};
 const ROW_H = 16; // px per semitone
 const KEYS_W = 58; // px for the keyboard column
 const VIEW_LOW_MAX = PITCH_MAX - VIEW_ROWS + 1;
@@ -619,6 +630,7 @@ export function PianoRoll({ music, roomKey, members, you, canEdit, isHost, clock
       <header className="sp-panel-h">
         <span className="sp-idx" aria-hidden="true">02</span>
         <h2>Piano Roll</h2>
+        <GuideLink topic="roll" />
         <span className="sp-sub">
           {canEdit ? 'Draw to add, drag to move, drag the right edge to stretch. Everyone sees notes appear live.' : 'Listeners can watch the roll; producers edit it.'}
         </span>
@@ -687,11 +699,16 @@ export function PianoRoll({ music, roomKey, members, you, canEdit, isHost, clock
           </label>
           <label className="sp-field">
             Strength
-            <select className="sp-kit" value={strength} onChange={(e) => setStrength(Number(e.target.value))} aria-label="Quantize strength">
-              <option value={100}>100%</option>
-              <option value={75}>75%</option>
-              <option value={50}>50%</option>
-            </select>
+            <Menu
+              label="Quantize strength"
+              value={strength}
+              onChange={setStrength}
+              options={[
+                { value: 100, label: '100%', hint: 'Land exactly on the grid' },
+                { value: 75, label: '75%', hint: 'Mostly tidy, a little loose' },
+                { value: 50, label: '50%', hint: 'Halfway: keeps the feel' },
+              ]}
+            />
           </label>
           <button type="button" className="sp-btn small" onClick={quantize} disabled={needSel} title={`Snap ${scopeLabel} to the ${snap} grid`}>Quantize</button>
         </div>
@@ -717,16 +734,8 @@ export function PianoRoll({ music, roomKey, members, you, canEdit, isHost, clock
       <div className="sp-tools" role="group" aria-label="Key and pattern length">
         <label className="sp-field">
           Key
-          <select className="sp-kit sp-wide" value={roomKey.root} disabled={!canEdit} onChange={(e) => sendKey({ root: Number(e.target.value) })} aria-label="Key">
-            {ROOTS.map((r) => (
-              <option key={r.id} value={r.id}>{r.label}</option>
-            ))}
-          </select>
-          <select className="sp-kit sp-wide" value={roomKey.scale} disabled={!canEdit} onChange={(e) => sendKey({ scale: e.target.value })} aria-label="Scale">
-            {SCALE_IDS.map((s) => (
-              <option key={s} value={s}>{SCALES[s]!.label}</option>
-            ))}
-          </select>
+          <Menu label="Key" value={roomKey.root} disabled={!canEdit} onChange={(root) => sendKey({ root })} options={ROOTS.map((r) => ({ value: r.id, label: r.label }))} />
+          <Menu label="Scale" value={roomKey.scale} disabled={!canEdit} onChange={(scale) => sendKey({ scale })} options={SCALE_IDS.map((s) => ({ value: s, label: SCALES[s]!.label }))} />
         </label>
         <label className="sp-check sp-inline">
           <input type="checkbox" checked={roomKey.lock} disabled={!canEdit} onChange={(e) => sendKey({ lock: e.target.checked })} />
@@ -738,11 +747,7 @@ export function PianoRoll({ music, roomKey, members, you, canEdit, isHost, clock
         <label className="sp-field">
           Length
           {isHost ? (
-            <select className="sp-kit sp-wide" value={music.bars} onChange={(e) => send('bars', { n: Number(e.target.value) })} aria-label="Pattern length in bars">
-              {Array.from({ length: MAX_BARS }, (_, i) => i + 1).map((b) => (
-                <option key={b} value={b}>{b} bar{b > 1 ? 's' : ''}</option>
-              ))}
-            </select>
+            <Menu label="Pattern length in bars" value={music.bars} onChange={(n) => send('bars', { n })} options={Array.from({ length: MAX_BARS }, (_, i) => ({ value: i + 1, label: `${i + 1} bar${i ? 's' : ''}` }))} />
           ) : (
             <b title="Only the host changes the pattern length">{music.bars} bar{music.bars > 1 ? 's' : ''}</b>
           )}
@@ -757,11 +762,7 @@ export function PianoRoll({ music, roomKey, members, you, canEdit, isHost, clock
       <div className="sp-tools sp-strip" role="group" aria-label={`${MELODIC_TRACKS[track]!.label} channel`}>
         <label className="sp-field">
           Instrument
-          <select className="sp-kit sp-wide" value={instr} disabled={!canEdit} onChange={(e) => send('instr', { t: track, id: e.target.value })} aria-label={`${MELODIC_TRACKS[track]!.label} instrument`}>
-            {instrumentsForTrack(track).map((i) => (
-              <option key={i.id} value={i.id}>{i.label}</option>
-            ))}
-          </select>
+          <Menu label={`${MELODIC_TRACKS[track]!.label} instrument`} value={instr} disabled={!canEdit} onChange={(id) => send('instr', { t: track, id })} options={instrumentsForTrack(track).map((i) => ({ value: i.id, label: i.label, hint: INSTRUMENT_HINT[i.id] }))} />
         </label>
         <span className="sp-sub sp-instr-status" role="status">
           {instrumentIsSampled(instr) ? 'recorded samples' : iStatus === 'loading' ? 'loading…' : 'built-in synth'}
