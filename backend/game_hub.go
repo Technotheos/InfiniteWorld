@@ -34,7 +34,7 @@ const (
 	codeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // 32 symbols, no 0/O/1/I confusion
 )
 
-var roomCodeRe = regexp.MustCompile(`^[A-Z0-9]{4,8}$`)
+var roomCodeRe = regexp.MustCompile(`^[A-Z0-9]{4,12}$`)
 
 type GameHub struct {
 	mu    sync.Mutex
@@ -58,8 +58,11 @@ func (h *GameHub) Register(mux *http.ServeMux) {
 	mux.HandleFunc("/ws/game", h.HandleWS)
 }
 
-func randomCode() string {
-	b := make([]byte, 5)
+func randomCode() string { return randomCodeN(codeLenPublic) }
+
+// randomCodeN makes a code of n symbols from the 32-symbol alphabet. Private rooms use codeLenPrivate (50 bits).
+func randomCodeN(n int) string {
+	b := make([]byte, n)
 	_, _ = rand.Read(b)
 	for i := range b {
 		b[i] = codeAlphabet[int(b[i])%len(codeAlphabet)] // 256 % 32 == 0, so no modulo bias
@@ -78,9 +81,13 @@ func (h *GameHub) newRoomLocked(def *MapDef, public bool) (*GameRoom, error) {
 	if len(h.rooms) >= maxGameRooms {
 		return nil, errTooManyRooms
 	}
-	code := randomCode()
+	n := codeLenPrivate
+	if public {
+		n = codeLenPublic
+	}
+	code := randomCodeN(n)
 	for h.rooms[code] != nil {
-		code = randomCode()
+		code = randomCodeN(n)
 	}
 	room := newGameRoom(code, def, public, randomSeed())
 	room.onClose = func() {
@@ -104,9 +111,18 @@ func (h *GameHub) get(code string) *GameRoom {
 }
 
 func (h *GameHub) create(def *MapDef, public bool) (*GameRoom, error) {
+	return h.createFor(def, public, "")
+}
+
+// createFor records who made the room: the only person who may invite others to a private one.
+func (h *GameHub) createFor(def *MapDef, public bool, creator string) (*GameRoom, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.newRoomLocked(def, public)
+	room, err := h.newRoomLocked(def, public)
+	if err == nil && creator != "" {
+		room.setCreator(creator)
+	}
+	return room, err
 }
 
 // quick returns an open public lobby for this map, or makes one.
@@ -163,7 +179,7 @@ func (h *GameHub) handleCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	priv := r.PostFormValue("private")
-	room, err := h.create(def, !(priv == "1" || priv == "true"))
+	room, err := h.createFor(def, !(priv == "1" || priv == "true"), UsernameFrom(r))
 	if err != nil {
 		writeError(w, http.StatusServiceUnavailable, err.Error())
 		return
@@ -310,9 +326,17 @@ func (h *GameHub) HandleWS(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
+	// Guessing codes is rate-limited per address and per account. Join is authorised again here on every
+	// connection: a link or code never grants access by itself.
+	if guessBlocked(r, claims.Username) {
+		w.Header().Set("Retry-After", "600")
+		http.Error(w, "Too many attempts", http.StatusTooManyRequests)
+		return
+	}
 	room := h.get(code)
-	if room == nil {
-		http.Error(w, "Room not found", http.StatusNotFound)
+	if room == nil || !room.mayEnter(claims.Username, time.Now()) {
+		guessFailed(r, claims.Username)
+		http.Error(w, "Room not found", http.StatusNotFound) // the same answer for "no such room" and "not for you"
 		return
 	}
 
@@ -330,6 +354,9 @@ func (h *GameHub) HandleWS(w http.ResponseWriter, r *http.Request) {
 			time.Now().Add(writeWait))
 		conn.Close()
 		return
+	}
+	if !room.public {
+		room.grant(claims.Username) // admitted once: reconnecting later needs no code
 	}
 	// A socket must not outlive the token that authorised it.
 	if claims.ExpiresAt != nil {
