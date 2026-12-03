@@ -16,6 +16,8 @@ import { usePrefs } from '../hooks/usePrefs';
 import { rankFor } from '../game/chain-lab/progress';
 import { getCard, type PeopleKind, type UserCard } from '../social/socialApi';
 import { PeopleList } from '../social/PeopleList';
+import { ShareButton } from '../share/ShareButton';
+import { paths } from '../router';
 
 /* -------------------------------------------------------------------------- */
 /*  Your profile: the same XP card other players see, but you can edit it.    */
@@ -275,15 +277,23 @@ export default function Profile({ token, username, onBack, onOpenSettings, onAut
           >
             <ArrowLeft size={16} /> Home
           </button>
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label="Settings"
-            title="Settings"
-            className={`grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-black/30 text-[#c9c4d2] backdrop-blur-md transition hover:bg-white/5 hover:text-[#e9b872] ${FOCUS}`}
-          >
-            <SettingsIcon size={18} />
-          </button>
+          <div className="flex items-center gap-2">
+            <ShareButton
+              path={paths.profile(username)}
+              title={`${username} on Infinite World`}
+              text={`Meet ${username} on Infinite World.`}
+              className={`flex items-center gap-2 rounded-xl border border-white/10 bg-black/30 px-3.5 py-2 text-sm text-[#c9c4d2] backdrop-blur-md transition hover:bg-white/5 hover:text-[#eee9dc] ${FOCUS}`}
+            />
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              aria-label="Settings"
+              title="Settings"
+              className={`grid h-10 w-10 place-items-center rounded-xl border border-white/10 bg-black/30 text-[#c9c4d2] backdrop-blur-md transition hover:bg-white/5 hover:text-[#e9b872] ${FOCUS}`}
+            >
+              <SettingsIcon size={18} />
+            </button>
+          </div>
         </div>
 
         {loadError && (
