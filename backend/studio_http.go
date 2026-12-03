@@ -157,9 +157,9 @@ func (h *studioHub) newRoomLocked(host string, private bool) (*studioRoom, error
 	if len(h.rooms) >= studioMaxRooms {
 		return nil, errors.New("the studio dock is full right now; try again soon")
 	}
-	code := randomCode()
+	code := randomCodeN(codeLenPrivate)
 	for h.rooms[code] != nil {
-		code = randomCode()
+		code = randomCodeN(codeLenPrivate)
 	}
 	r := newStudioRoom(code, h, host, private)
 	h.rooms[code] = r
@@ -285,8 +285,14 @@ func (h *studioHub) handleJoin(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "That is not a studio code.")
 		return
 	}
+	if guessBlocked(r, me) {
+		w.Header().Set("Retry-After", "600")
+		writeError(w, http.StatusTooManyRequests, "Too many attempts. Wait a few minutes and try again.")
+		return
+	}
 	room := h.room(code)
 	if room == nil {
+		guessFailed(r, me)
 		writeError(w, http.StatusNotFound, "No studio with that code.")
 		return
 	}
