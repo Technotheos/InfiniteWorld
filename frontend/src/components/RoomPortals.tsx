@@ -286,7 +286,7 @@ export function RoomPortals({
             <input
               value={code}
               onChange={(e) => setCode(e.target.value.toUpperCase())}
-              maxLength={8}
+              maxLength={12}
               placeholder="ABCDE"
               autoComplete="off"
               aria-label="Room code"
