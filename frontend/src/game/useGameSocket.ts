@@ -152,13 +152,24 @@ export function useGameSocket(code: string, token: string): GameSocket {
       if (s && ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: "reauth", payload: s.token }));
     });
 
-    return () => {
-      unsubscribe();
-      window.clearInterval(typingTimer);
+    // Leaving the route (or closing the tab) says goodbye properly: a clean 1000 close, so the server
+    // frees the seat now instead of waiting for a ping to time out.
+    const bye = () => {
       stopped = true;
       window.clearTimeout(timer);
-      wsRef.current?.close();
+      wsRef.current?.close(1000, "leaving");
       wsRef.current = null;
+    };
+    const onPageHide = (e: PageTransitionEvent) => {
+      if (!e.persisted) bye();
+    };
+    window.addEventListener("pagehide", onPageHide);
+
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      unsubscribe();
+      window.clearInterval(typingTimer);
+      bye();
     };
   }, [code]);
 
