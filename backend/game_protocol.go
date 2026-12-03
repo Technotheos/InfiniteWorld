@@ -102,6 +102,8 @@ type FinalView struct {
 
 type StateView struct {
 	Code     string       `json:"code"`
+	Public   bool         `json:"public"`     // open to anyone with the link; private rooms are shared by invitation
+	CanInvite bool        `json:"can_invite"` // you may make single-use invitations for this private room
 	Map      MapInfo      `json:"map"`
 	Phase    string       `json:"phase"`
 	You      string       `json:"you"`
