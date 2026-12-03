@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { ShareButton } from "../share/ShareButton";
+import { createInvite } from "../share/invitesApi";
+import { paths } from "../router/routes";
 import { Ambient, sfx } from "../sound";
 import { useMascot } from "../mascot";
 import { Chat } from "./Chat";
@@ -84,6 +87,16 @@ export function GameView({ state, chat, typing = [], status, skew, send, onRtc, 
           <button type="button" className="rg-code" onClick={copy} title="Copy room code">
             {copied ? "Copied" : state.code}
           </button>
+          {(state.public || state.can_invite) && (
+            <ShareButton
+              // A public room is shared by its link. A private one by a single-use invite, with words that say nothing about the room.
+              path={state.public ? paths.game(state.code) : undefined}
+              makePath={state.public ? undefined : async () => paths.invite((await createInvite("game", state.code)).token)}
+              title={state.public ? `${state.map.name} on Infinite World` : "Infinite World invitation"}
+              text={state.public ? `Join me in ${state.map.name} on Infinite World.` : "Come and play with me on Infinite World."}
+              className="rg-btn ghost small"
+            />
+          )}
           <button type="button" className="rg-btn ghost small" onClick={onLeave}>Leave</button>
         </div>
       </header>
