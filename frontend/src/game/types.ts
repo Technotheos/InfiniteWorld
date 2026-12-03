@@ -263,6 +263,10 @@ export interface TalkPrivate {
 
 export interface StateView {
   code: string;
+  /** Open to anyone with the link. Private rooms are shared with single-use invites instead. */
+  public?: boolean;
+  /** You may mint invites for this (private) room. */
+  can_invite?: boolean;
   map: MapInfo;
   phase: Phase;
   you: string;
