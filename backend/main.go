@@ -79,6 +79,8 @@ func main() {
 	if err := studio.Register(mux); err != nil {
 		log.Fatalf("studio: %v", err)
 	}
+	(&linkHub{games: hub, studios: studio}).Register(mux) // invitations (links.go)
+	mux.HandleFunc("/og/", ShareHandler)                  // link previews for crawlers (share.go)
 	addr := os.Getenv("ADDR")
 	if addr == "" {
 		addr = ":8080"
