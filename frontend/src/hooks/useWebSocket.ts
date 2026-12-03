@@ -64,11 +64,20 @@ export const useWebSocket = (roomId: string | null) => {
       if (s && ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ action: 'reauth', content: s.token }));
     });
 
-    return () => {
-      unsubscribe();
+    const bye = () => {
       stopped = true;
-      socketRef.current?.close();
+      socketRef.current?.close(1000, 'leaving');
       socketRef.current = null;
+    };
+    const onPageHide = (e: PageTransitionEvent) => {
+      if (!e.persisted) bye();
+    };
+    window.addEventListener('pagehide', onPageHide);
+
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      unsubscribe();
+      bye();
     };
   }, [roomId]);
 
