@@ -74,6 +74,9 @@ type GameRoom struct {
 	closed  chan struct{}
 	onClose func()
 
+	// Who may enter a private room (see links.go). Has its own lock; read by the WebSocket handler.
+	access roomAccess
+
 	// Readable from other goroutines (hub quick-match).
 	joinable atomic.Bool
 	// Connected players, for the live "N playing" counts on the portals.
@@ -664,7 +667,8 @@ func (r *GameRoom) broadcastState(now time.Time) {
 
 func (r *GameRoom) viewFor(me *gamePlayer, now time.Time) StateView {
 	v := StateView{Code: r.code, Map: r.def.Info(), Phase: r.phase, You: me.name,
-		Spectate: me.spectator, Mission: r.idx, Now: now.UnixMilli()}
+		Spectate: me.spectator, Mission: r.idx, Now: now.UnixMilli(),
+		Public: r.public, CanInvite: !r.public && r.creatorName() == me.name}
 	playing := r.phase == phasePlaying && r.mission != nil
 	for _, n := range r.order {
 		p := r.players[n]
