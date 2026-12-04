@@ -46,12 +46,29 @@ function contentSecurityPolicy(apiUrl: string, wsUrl: string): Plugin {
   };
 }
 
+/**
+ * Adds the absolute og:url and og:image to the PRODUCTION build when VITE_PUBLIC_URL is set (for example
+ * https://play.example.com). Link previews need absolute URLs, and the app does not know its own address at build time otherwise.
+ */
+function openGraphUrls(publicUrl: string): Plugin {
+  const base = publicUrl.replace(/\/+$/, '');
+  return {
+    name: 'inject-open-graph-urls',
+    apply: 'build',
+    transformIndexHtml(html) {
+      if (!/^https?:\/\/[^\s"'<>]+$/.test(base)) return html;
+      const tags = `<meta property="og:url" content="${base}/" />\n    <meta property="og:image" content="${base}/og-default.png" />\n    <meta name="twitter:image" content="${base}/og-default.png" />`;
+      return html.replace('<meta name="twitter:card"', `${tags}\n    <meta name="twitter:card"`);
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'VITE_');
   const apiUrl = env.VITE_API_URL || 'http://localhost:8080';
   const wsUrl = env.VITE_WS_URL || apiUrl.replace(/^http/, 'ws');
   return {
-    plugins: [react(), contentSecurityPolicy(apiUrl, wsUrl)],
+    plugins: [react(), contentSecurityPolicy(apiUrl, wsUrl), openGraphUrls(env.VITE_PUBLIC_URL || '')],
     server: {
       port: 5173,
       open: true,
