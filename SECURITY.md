@@ -356,3 +356,38 @@ since):
   frontend bundle (see [docs/ROOMS.md](docs/ROOMS.md#honest-limits)).
 - **No moderation tools in game rooms** (report, mute, kick). Studio has them.
 - **No penetration test** by a third party. This is a code review plus automated tests.
+## Deep links, room codes and invitations
+
+Every page has a stable URL (`frontend/src/router/routes.ts` is the one table):
+`/r/:code`, `/studio/:code`, `/u/:username`, `/lab/trace/:case`, `/invite/:token`, plus `/`, `/lab/chain`,
+`/lab/ai`, `/lab/trace`, `/chat/:room`, `/settings`, `/admin`.
+
+| Rule | Where it is enforced |
+| --- | --- |
+| Codes and tokens are credentials: high entropy | private room and studio codes are 10 symbols (50 bits); invite tokens are 24 random bytes. `randomCodeN`, `newInviteToken` |
+| Rate-limit guessing | `codeGuard` in `backend/links.go`: 20 misses in 10 min locks that address and that account for 10 min. Used by game WS join, studio join and invite redeem |
+| Expiry | private game codes stop admitting new people after 30 min (`privateCodeTTL`); invites last 15 min (`inviteTTL`) |
+| Invites are single-use | `inviteStore.consume` is atomic; only the SHA-256 of a token is kept in memory; the page replaces `/invite/:token` in history once spent |
+| No secrets in URLs | JWTs and WebSocket tickets are never in a path or query (Authorization header, `Sec-WebSocket-Protocol`). Only plain `#anchors`. `?next=` never carries a credential path (`intent.ts`). `Referrer-Policy: no-referrer` |
+| Login redirects | the intended path is kept in memory, validated by `safeRedirectPath` (same-origin, relative, a real route, not `/login`); covered by `npm run test:router` |
+| A link never grants access | the server re-checks login, account state, privacy, bans and capacity on every join (`HandleWS`, `studioRoom.mayJoinLocked`, invite redeem) |
+| Leaving a route | the page unmounts and its socket closes with a clean `1000` close (also on `pagehide`) |
+| Sharing | Web Share API with a copy fallback. Private rooms share a single-use invite whose text says nothing about the room |
+| Previews | `GET /og/...` returns Open Graph tags. Credential pages and unknown pages get one generic `noindex` card, always HTTP 200, so previews cannot confirm a room or a person exists. Profiles are named only if their owner allows being found by everyone |
+
+### Serving it
+
+The app needs an SPA fallback (every unknown path returns `index.html`), and crawlers should be sent to `/og/`:
+
+```nginx
+map $http_user_agent $is_preview_bot {
+  default 0;
+  ~*(facebookexternalhit|twitterbot|slackbot|discordbot|whatsapp|telegrambot|linkedinbot|embedly|skypeuripreview) 1;
+}
+location ~ ^/(u|lab|r|studio|invite)(/|$) {
+  if ($is_preview_bot) { rewrite ^(.*)$ /og$1 break; proxy_pass http://backend; }
+  try_files $uri /index.html;
+}
+```
+
+Set `PUBLIC_APP_URL=https://your.site` for the backend and `VITE_PUBLIC_URL=https://your.site` when building the frontend, so previews carry absolute `og:url` / `og:image` URLs. Without them previews still work, minus the image.
