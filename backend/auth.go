@@ -561,6 +561,7 @@ func loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	audit(r, AuditEvent{Actor: user.Username, Action: "auth.login", Success: true})
+	go touchStreak(user.Username) // daily streak (chat.go)
 	writeJSON(w, http.StatusOK, tokenResponse(tokenString, user))
 }
 
