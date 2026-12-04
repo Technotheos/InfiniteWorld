@@ -144,14 +144,15 @@ func (s *pgStore) Card(ctx context.Context, username string) (UserCard, error) {
 	var c UserCard
 	var avatarAt *time.Time
 	err := s.pool.QueryRow(ctx,
-		`SELECT u.username, u.bio, u.created_at, u.avatar_updated_at, u.xp, u.streak, u.badges,
+		`SELECT u.username, u.bio, u.created_at, u.avatar_updated_at, u.xp,
+		        CASE WHEN u.last_active_day >= $2::date - 1 THEN u.streak ELSE 0 END, u.badges,
 		        (SELECT count(*) FROM follows WHERE followee_id = u.id),
 		        (SELECT count(*) FROM follows WHERE follower_id = u.id),
 		        (SELECT count(*) FROM follows f1
 		           JOIN follows f2 ON f2.follower_id = f1.followee_id AND f2.followee_id = f1.follower_id
 		          WHERE f1.follower_id = u.id),
 		        u.hide_presence, u.dm_policy, u.find_policy
-		   FROM users u WHERE u.username = $1 AND u.disabled_at IS NULL`, username,
+		   FROM users u WHERE u.username = $1 AND u.disabled_at IS NULL`, username, streakDay(time.Now()),
 	).Scan(&c.Username, &c.Bio, &c.CreatedAt, &avatarAt, &c.XP, &c.Streak, &c.Badges,
 		&c.Followers, &c.Following, &c.Friends,
 		&c.Privacy.HidePresence, &c.Privacy.DM, &c.Privacy.Find)
