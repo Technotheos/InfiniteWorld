@@ -72,6 +72,8 @@ func main() {
 	mux.HandleFunc("/api/me/privacy", PrivacyHandler)
 	mux.HandleFunc("/api/users/search", UserSearchHandler)
 	mux.HandleFunc("/api/dm/open", DMOpenHandler)
+	mux.HandleFunc("/api/chat/history", ChatHistoryHandler)
+	mux.HandleFunc("/api/me/streak", StreakHandler)
 	mux.HandleFunc("/ws/lobby", LobbyHandler)
 	mux.HandleFunc("/ws", manager.HandleWS)
 	hub.Register(mux)
@@ -101,6 +103,13 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go sessionJanitor(ctx)
+	go runChatJanitor(ctx)
+
+	// The chat writer outlives ctx so it can save the last messages after the
+	// server stops accepting new ones (see the shutdown block below).
+	writerCtx, stopWriter := context.WithCancel(context.Background())
+	writerDone := make(chan struct{})
+	go func() { runChatWriter(writerCtx); close(writerDone) }()
 	go presenceHub.runCounts(ctx, hub)
 	go studio.run(ctx)
 
@@ -125,5 +134,11 @@ func main() {
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("shutdown error: %v", err)
+	}
+	stopWriter()
+	select {
+	case <-writerDone:
+	case <-time.After(5 * time.Second):
+		log.Println("chat writer did not finish in time")
 	}
 }
