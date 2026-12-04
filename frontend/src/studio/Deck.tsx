@@ -19,6 +19,9 @@ import { SectionRail, BeatPips } from './SectionRail';
 import { fetchAudio, reportItem, studioIce, uploadAudio, type IceConfig, type StudioTake } from './studioApi';
 import { prefersReducedMotion, useBeat } from './useBeat';
 import { useStudio } from './useStudio';
+import { ShareButton } from '../share/ShareButton';
+import { createInvite } from '../share/invitesApi';
+import { paths } from '../router/routes';
 
 interface Props {
   code: string;
@@ -239,6 +242,7 @@ export function Deck({ code, onLeave, onAuthExpired }: Props) {
   }
 
   const heldNames = state.held_by;
+  const openToAll = state.public && !state.invite_only && !state.friends_only && !state.locked;
   return (
     <div className={`sp-root${animate ? ' anim' : ''}`} ref={root}>
       {prefs.starfield && <Starfield />}
@@ -263,6 +267,14 @@ export function Deck({ code, onLeave, onAuthExpired }: Props) {
         <button type="button" className="sp-btn ghost" onClick={tryLeave}>← Leave</button>
         <h1 className="sp-title">Starship Studio</h1>
         <span className="sp-code" title="Studio code">{state.code}</span>
+        <ShareButton
+          // An open studio is shared by its link; a private, locked or invite-only one by a single-use invite whose words say nothing about it.
+          path={openToAll ? paths.studio(state.code) : undefined}
+          makePath={openToAll ? undefined : async () => paths.invite((await createInvite('studio', state.code)).token)}
+          title={openToAll ? 'Starship Studio session' : 'Infinite World invitation'}
+          text={openToAll ? 'Jam with me in Starship Studio on Infinite World.' : 'Come and make music with me on Infinite World.'}
+          className="sp-btn ghost small"
+        />
         {status !== 'open' && <span className="sp-warn" role="status">Reconnecting…</span>}
         <div className={`sp-beacon${state.held ? ' lit' : ''}`} role="status" aria-live="polite">
           <i aria-hidden="true" />
