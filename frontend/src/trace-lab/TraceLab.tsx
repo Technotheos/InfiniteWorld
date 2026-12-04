@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, Headphones, MessageSquare, Mic, Video } from 'lucide-react';
 import '../styles/celestial.css';
@@ -19,16 +19,25 @@ export interface TraceLabProps {
   onLeave: () => void;
   onDiscuss?: () => void;
   onAuthExpired?: () => void;
+  /**
+   * Controlled mode, used by the router (/lab/trace/:case): `caseId` is the open case, or null for the map,
+   * and `onCaseChange` is asked to open another one or go back to the map.
+   */
+  caseId?: string | null;
+  onCaseChange?: (id: string | null) => void;
 }
 
 /**
  * Trace Lab: digital forensics. Seven breaches that already happened. You get raw evidence, rebuild the attack,
  * prove every answer, then watch what really happened. Runs in the browser; progress lives in localStorage.
  */
-export default function TraceLab({ username, token, onLeave, onDiscuss, onAuthExpired }: TraceLabProps) {
+export default function TraceLab({ username, token, onLeave, onDiscuss, onAuthExpired, caseId, onCaseChange }: TraceLabProps) {
   const [progress, setProgress] = useState<TraceProgress>(loadProgress);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [saved, setSaved] = useState<CaseState | null>(null);
+  const controlled = onCaseChange !== undefined;
+  const [ownId, setOwnId] = useState<string | null>(null);
+  const activeId = controlled ? (caseId ?? null) : ownId;
+  // The saved state is read when a case opens, exactly as before; it is just derived from the id now.
+  const saved = useMemo<CaseState | null>(() => (activeId ? loadCase(activeId) : null), [activeId]);
   const [lineOpen, setLineOpen] = useState(false);
   const [line, setLine] = useState<LineStatus>(OFFLINE);
   const reduce = Boolean(useReducedMotion());
@@ -38,7 +47,8 @@ export default function TraceLab({ username, token, onLeave, onDiscuss, onAuthEx
   useEffect(() => saveProgress(progress), [progress]);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [activeId]);
 
-  const open = useCallback((id: string) => { setSaved(loadCase(id)); setActiveId(id); }, []);
+  const open = useCallback((id: string) => (controlled ? onCaseChange?.(id) : setOwnId(id)), [controlled, onCaseChange]);
+  const closeCase = useCallback(() => (controlled ? onCaseChange?.(null) : setOwnId(null)), [controlled, onCaseChange]);
   const c = CASES.find((x) => x.id === activeId) ?? null;
   const onChange = useCallback((s: CaseState) => { if (activeId) saveCase(activeId, s); }, [activeId]);
   const onClose = useCallback((sc: Score) => {
@@ -80,7 +90,7 @@ export default function TraceLab({ username, token, onLeave, onDiscuss, onAuthEx
         <AnimatePresence mode="wait">
           <motion.main key={c?.id ?? 'map'} initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={reduce ? undefined : { opacity: 0, y: -8 }} transition={{ duration: 0.25 }}>
             {c && saved ? (
-              <CaseDesk key={c.id} c={c} saved={saved} onChange={onChange} onClose={onClose} onExit={() => { setActiveId(null); setSaved(null); }} reduce={reduce} />
+              <CaseDesk key={c.id} c={c} saved={saved} onChange={onChange} onClose={onClose} onExit={closeCase} reduce={reduce} />
             ) : (
               <>
                 <section className="tl-intro">
