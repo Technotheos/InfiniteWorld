@@ -185,6 +185,7 @@ func refreshHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setRefreshCookie(w, newRaw, now.Add(refreshTTL))
+	go touchStreak(user.Username) // daily streak (chat.go)
 	writeJSON(w, http.StatusOK, tokenResponse(token, user))
 }
 
