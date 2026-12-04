@@ -287,13 +287,23 @@ export function useStudio(code: string, onAuthExpired: () => void) {
       if (s && ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'reauth', payload: s.token }));
     });
 
-    return () => {
+    // Leaving the route (or closing the tab) says goodbye properly: a clean 1000 close.
+    const bye = () => {
       stopped = true;
-      unsub();
       window.clearTimeout(timer);
       window.clearInterval(pingTimer);
-      wsRef.current?.close();
+      wsRef.current?.close(1000, 'leaving');
       wsRef.current = null;
+    };
+    const onPageHide = (e: PageTransitionEvent) => {
+      if (!e.persisted) bye();
+    };
+    window.addEventListener('pagehide', onPageHide);
+
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      unsub();
+      bye();
     };
   }, [code, clock]);
 
