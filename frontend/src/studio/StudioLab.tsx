@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Starfield } from '../components/Starfield';
 import { loadPrefs } from '../hooks/usePrefs';
 import { Deck } from './Deck';
+import { CODE_RE } from '../router/routes';
 import { createStudio, quickStudio, studioInvites, type Invite } from './studioApi';
 import './studio.css';
 import './console.css';
@@ -9,13 +10,22 @@ import './console.css';
 interface Props {
   onExit: () => void;
   onAuthExpired: () => void;
-  /** Open straight into this studio (an invite, or a code). */
+  /** Open straight into this studio (an invite, or a code). Only used when the code is not controlled. */
   initialCode?: string | null;
+  /**
+   * Controlled mode, used by the router: `code` is the studio in the URL (/studio/:code) and
+   * `onCodeChange` is asked to move to another one, or back to the lobby with null.
+   */
+  code?: string | null;
+  onCodeChange?: (code: string | null, opts?: { replace?: boolean }) => void;
 }
 
 /** Starship Studio: the lobby (find or make a session) and, once you are in, the deck. */
-export function StudioLab({ onExit, onAuthExpired, initialCode }: Props) {
-  const [code, setCode] = useState<string | null>(initialCode ?? null);
+export function StudioLab({ onExit, onAuthExpired, initialCode, code: codeProp, onCodeChange }: Props) {
+  const [ownCode, setOwnCode] = useState<string | null>(initialCode ?? null);
+  const controlled = onCodeChange !== undefined;
+  const code = controlled ? (codeProp ?? null) : ownCode;
+  const setCode = (c: string | null, opts?: { replace?: boolean }) => (controlled ? onCodeChange?.(c, opts) : setOwnCode(c));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
@@ -41,7 +51,8 @@ export function StudioLab({ onExit, onAuthExpired, initialCode }: Props) {
   };
 
   if (code) {
-    return <Deck key={code} code={code} onLeave={() => setCode(null)} onAuthExpired={onAuthExpired} />;
+    // Leaving replaces the entry, so the Back button does not walk you straight back into the session.
+    return <Deck key={code} code={code} onLeave={() => setCode(null, { replace: true })} onAuthExpired={onAuthExpired} />;
   }
   const prefs = loadPrefs();
   return (
@@ -61,8 +72,8 @@ export function StudioLab({ onExit, onAuthExpired, initialCode }: Props) {
           <button type="button" className="sp-btn" disabled={busy} onClick={() => void go(() => createStudio(false))}>New public studio</button>
           <button type="button" className="sp-btn" disabled={busy} onClick={() => void go(() => createStudio(true))}>New private studio</button>
         </div>
-        <form className="sp-rec-row" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) setCode(typed.trim().toUpperCase()); }}>
-          <input className="sp-input" placeholder="Studio code" maxLength={8} value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Studio code" />
+        <form className="sp-rec-row" onSubmit={(e) => { e.preventDefault(); const c = typed.trim().toUpperCase(); if (!c) return; if (!CODE_RE.test(c)) { setErr('That is not a studio code.'); return; } setErr(null); setCode(c); }}>
+          <input className="sp-input" placeholder="Studio code" maxLength={12} value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Studio code" />
           <button type="submit" className="sp-btn" disabled={!typed.trim()}>Join</button>
         </form>
         {err && <p className="sp-err" role="alert">{err}</p>}
