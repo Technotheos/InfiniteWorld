@@ -175,6 +175,14 @@ func (c *Client) readPump(m *Manager) {
 			continue
 		}
 		c.room.broadcast(c, outbound)
+
+		// Persistence (chat.go): store plain chat lines, count today for the streak.
+		if msg.Action == "chat" {
+			persistChat(msg.RoomID, msg.Sender, msg.Content)
+			if !streakDoneToday(c.username) {
+				go touchStreak(c.username)
+			}
+		}
 	}
 }
 
