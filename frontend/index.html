@@ -6,6 +6,16 @@
     <title>Infinite World</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="theme-color" content="#06050b" />
+    <!-- Room codes and invite tokens live in the URL path. Never hand them to another site through the Referer header. -->
+    <meta name="referrer" content="no-referrer" />
+    <!-- Default link preview. It says nothing about any room, invite or person; the server adds the specific ones for
+         public pages (see backend/share.go). og:url and og:image are added at build time from VITE_PUBLIC_URL. -->
+    <meta name="description" content="Games, labs and a music studio. Jump in with friends." />
+    <meta property="og:site_name" content="Infinite World" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Infinite World" />
+    <meta property="og:description" content="Games, labs and a music studio. Jump in with friends." />
+    <meta name="twitter:card" content="summary_large_image" />
 </head>
 <body class="bg-slate-950 text-slate-100">
     <!-- React mounts inside this div -->
