@@ -9,7 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:studio": "node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/roll-test.mjs && node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/loudness-test.mjs && node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/guide-test.mjs",
-    "check": "npm run test:theory && npm run test:studio",
+    "test:router": "node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/router-test.mjs",
+    "check": "npm run test:theory && npm run test:studio && npm run test:router",
     "manual": "node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/make-manual.mjs"
   },
   "dependencies": {
