@@ -17,7 +17,7 @@ interface DMMessage {
  * It floats above whatever you are doing, so opening one never drops you out of a game.
  */
 export function DMDrawer({ peer, roomId, onClose }: { peer: string; roomId: string; onClose: () => void }) {
-  const { messages, sendMessage } = useWebSocket(roomId);
+  const { messages, sendMessage } = useWebSocket(roomId, peer);
   const [text, setText] = useState('');
   const end = useRef<HTMLDivElement>(null);
   const me = getSession()?.username;
