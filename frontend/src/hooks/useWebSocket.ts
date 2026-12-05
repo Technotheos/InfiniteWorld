@@ -1,9 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { WS_URL } from '../components/authApi';
 import { getSession, getToken, refreshSession, subscribe } from '../session';
+import { apiRequest } from '../components/profileApi';
 
-/** Pass `null` while no room is open: no socket is created until there is a room. */
-export const useWebSocket = (roomId: string | null) => {
+interface StoredMessage {
+  sender: string;
+  content: string;
+}
+
+/** Pass `null` while no room is open: no socket is created until there is a room.
+ *  For a direct message also pass the other person's username (`peer`): the
+ *  server only returns a DM's history to someone who is in it. */
+export const useWebSocket = (roomId: string | null, peer?: string) => {
   const [messages, setMessages] = useState<any[]>([]);
   const socketRef = useRef<WebSocket | null>(null);
 
@@ -14,7 +22,7 @@ export const useWebSocket = (roomId: string | null) => {
       return;
     }
 
-    setMessages([]); // each room starts with a clean history
+    setMessages([]); // cleared, then filled from the server's stored history below
 
     let stopped = false;
     let retriedAfterExpiry = false;
@@ -55,7 +63,20 @@ export const useWebSocket = (roomId: string | null) => {
       };
     };
 
-    connect();
+    // Stored history first, then the live socket, so nothing shows up twice.
+    // If history cannot be loaded the chat still works, just without the past.
+    const params = new URLSearchParams({ room_id: roomId, limit: '50' });
+    if (peer) params.set('with', peer);
+    apiRequest<{ messages: StoredMessage[] }>(`/api/chat/history?${params}`, getToken() ?? '', { method: 'GET' }, 'Could not load chat history.')
+      .then(({ messages: past }) => {
+        if (!stopped && past.length) {
+          setMessages(past.map((m) => ({ sender: m.sender, content: m.content, action: 'chat' })));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!stopped) connect();
+      });
 
     // Renew the socket's login in-band whenever the session refreshes, so the
     // chat is not cut when the 15-minute token ends.
@@ -79,7 +100,7 @@ export const useWebSocket = (roomId: string | null) => {
       unsubscribe();
       bye();
     };
-  }, [roomId]);
+  }, [roomId, peer]);
 
   const sendMessage = (content: string, action = 'chat') => {
     const ws = socketRef.current;
