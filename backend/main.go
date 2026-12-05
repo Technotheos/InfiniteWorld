@@ -117,7 +117,7 @@ func main() {
 		certFile, keyFile := os.Getenv("TLS_CERT_FILE"), os.Getenv("TLS_KEY_FILE")
 		var err error
 		if certFile != "" && keyFile != "" {
-			log.Printf("🚀 Learn Block Backend Engine listening on %s (TLS)", addr)
+			log.Printf("🚀 Infinite World's Backend Engine listening on %s (TLS)", addr)
 			err = srv.ListenAndServeTLS(certFile, keyFile)
 		} else {
 			log.Printf("⚠️  Listening on %s WITHOUT TLS. Run behind an HTTPS/WSS reverse proxy in production.", addr)
