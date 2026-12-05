@@ -15,7 +15,8 @@ import (
 // A DM is a chat room whose id is derived from the two usernames. Rooms named
 // "dm-..." are reserved: canJoinRoom (ws.go) only lets the two participants in,
 // and POST /api/dm/open is the only way to create one. Messages are relayed
-// live, like every other chat room; nothing is stored.
+// live, like every other chat room, and are also saved (chat.go, store_chat.go) so the
+// history is there next time. Retention is CHAT_RETENTION_DAYS.
 // ---------------------------------------------------------------------------
 
 const (
