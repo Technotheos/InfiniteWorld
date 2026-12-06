@@ -50,7 +50,7 @@ export function DMDrawer({ peer, roomId, onClose }: { peer: string; roomId: stri
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-4 py-3" aria-live="polite">
         {list.length === 0 && (
           <p className="pt-6 text-center text-xs text-[#a49fb0]">
-            Say hi to {peer}. Messages are live only: they are not saved, so you both need to have the chat open.
+            Say hi to {peer}. Your messages are saved, so you will both see the conversation next time.
           </p>
         )}
         {list.map((m, i) => {
