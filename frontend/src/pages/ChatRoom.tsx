@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Send } from 'lucide-react';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { UserAvatar } from '../components/Avatar';
@@ -20,6 +20,15 @@ export default function ChatRoom({ room, username, backLabel, onBack }: Props) {
   const { messages, sendMessage } = useWebSocket(room);
   const [inputMessage, setInputMessage] = useState('');
   const roomTitle = room.replace(/[-_]+/g, ' ');
+  const end = useRef<HTMLDivElement>(null);
+
+  // Only real chat lines: the server relays other actions too, and an empty line would show as a blank bubble.
+  const lines = messages.filter((m) => typeof m.content === 'string' && m.content.length > 0);
+
+  // Keep the newest message in view: the saved history arrives as a long list, and new lines must not hide below the fold.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'nearest' });
+  }, [lines.length]);
 
   return (
     <div className="h-[100dvh] bg-[#06050b] text-slate-100 flex flex-col items-center justify-center sm:p-4">
@@ -36,8 +45,8 @@ export default function ChatRoom({ room, username, backLabel, onBack }: Props) {
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto space-y-3 py-4 pr-1">
-          {messages.length === 0 && <p className="text-center text-sm text-slate-400 pt-6">No messages yet. Say hi.</p>}
-          {messages.map((msg, index) => {
+          {lines.length === 0 && <p className="text-center text-sm text-slate-400 pt-6">No messages yet. Say hi.</p>}
+          {lines.map((msg, index) => {
             const mine = msg.sender === username;
             return (
               <div key={index} className={`flex items-end gap-2.5 ${mine ? 'flex-row-reverse' : ''}`}>
@@ -53,6 +62,7 @@ export default function ChatRoom({ room, username, backLabel, onBack }: Props) {
               </div>
             );
           })}
+          <div ref={end} />
         </div>
 
         <form
@@ -71,6 +81,8 @@ export default function ChatRoom({ room, username, backLabel, onBack }: Props) {
             placeholder="Type a message..."
             autoComplete="off"
             enterKeyHint="send"
+            maxLength={1000}
+            aria-label="Message"
             style={{ colorScheme: 'dark', color: '#f1f5f9', backgroundColor: '#06050b' }}
             className="flex-1 min-w-0 border border-white/15 rounded-xl px-4 py-2.5 text-base placeholder:text-slate-500 focus:outline-none focus:border-[#e9b872]"
           />
