@@ -113,6 +113,7 @@ db/migrations/      000001 users and sessions, 000002 profiles, 000003 security 
 frontend/           React 18, TypeScript, Vite, Tailwind
   src/pages/ components/ social/ hooks/ session.ts   app shell, Home, Settings, Admin, Profile, auth
   src/router/ share/                                 URL router (deep links, back button), invitations
+  src/onboarding/                                    welcome tour for new visitors (interests, setup, sign-up)
   src/game/                                          game rooms UI, voice, 3D scenes, Chain Security Lab
   src/studio/                                        Starship Studio UI, audio engine, music theory
   src/trace-lab/ ai-lab/ mascot/ sound/              labs, mascots, UI sounds
@@ -131,7 +132,7 @@ TEST_DATABASE_URL='postgres://USER:PASS@127.0.0.1:5432/DB?sslmode=disable' go te
 
 # Frontend. No install needed for these; they need Node 22.6 or newer.
 cd frontend
-npm run check                      # music theory, client/server parity, piano roll, loudness, in-app guide
+npm run check                      # music theory, client/server parity, piano roll, loudness, in-app guide, router, welcome tour
 node scripts/security-check.mjs    # fails on innerHTML, eval, tokens in storage or URLs, token logging
 npm run manual                     # regenerates docs/STUDIO_MANUAL.md from src/studio/guideContent.ts
 ```
@@ -154,6 +155,12 @@ A dark, celestial theme built with React, TypeScript and Tailwind.
   the `iw_rt` refresh cookie. Forms validate with the same rules as the server and show its error messages.
 - **Accessibility:** labelled inputs, `autocomplete` attributes, focus rings, `role="alert"` on errors, and
   semantic `nav` and `main` landmarks.
+- **Welcome tour** (`src/onboarding/`): people without an account see a short interactive tour instead of a bare login
+  form: what the app is, which topics they like, how experienced they are, how much motion they want, a companion
+  slug, then a username, email and password. It uses the normal `/api/signup` and `/api/login`, signs them in and
+  opens the lab, room or studio that matches their first pick. It shows on `/signup`, and on the front page the first
+  time a browser visits; "Skip the tour" leads to the plain one-page form. Sign-up is by email and password only;
+  there is no "Sign in with Google" yet, because that needs a Google client ID and a server-side check of Google's token.
 - **Navigation** uses a small History-API router in `src/router/` (no library). Every page has a real address
   (`/r/CODE`, `/u/name`, `/lab/trace/beacon`, ...), so the Back button, bookmarks and shared links work. A production
   host must serve `index.html` for unknown paths. See [SECURITY.md](SECURITY.md#deep-links-room-codes-and-invitations).
@@ -187,7 +194,8 @@ mascot.react("cheer", "You won!");        // every slug that is out poses; the l
 append-only audit log, role and disabled state, **chat history (lab chats and direct messages, kept for
 `CHAT_RETENTION_DAYS`, stored as plain text)** and daily streaks.
 **On disk:** processed studio audio under `STUDIO_DATA_DIR`.
-**In the browser (`localStorage`):** lab progress (`iw.*` keys), mascot choices and sound preferences.
+**In the browser (`localStorage`):** lab progress (`iw.*` keys), mascot choices, sound preferences, and the welcome
+tour's answers (`iw.welcome.v1`, `iw.welcome.seen`; never the username, email or password).
 **In memory only, so lost on restart:**
 
 - game rooms and scores, studio rooms, takes, reports and the studio file index (leftover files are swept as orphans);
