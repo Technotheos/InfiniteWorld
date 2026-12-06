@@ -20,8 +20,7 @@ services:
 
   # One-shot migration runner. Not started by `docker compose up`.
   #   docker compose run --rm migrate            -> apply all pending migrations
-  #   docker compose run --rm migrate -path /migrations \
-  #     -database "$DATABASE_URL_INTERNAL" down 1 -> roll back one (see README note)
+  #   To roll back one migration, use the exact command in README.md ("Rolling a migration back").
   migrate:
     image: migrate/migrate:v4.17.1
     profiles: ["tools"]
