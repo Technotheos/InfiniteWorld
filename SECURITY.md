@@ -258,6 +258,9 @@ re-validated, environment proxies are ignored, and responses are capped at 1 MiB
   scripts), `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, and `connect-src` and `img-src` limited to
   your API. The studio adds only `media-src blob:` and `worker-src blob:`. Scripts from anywhere else, and inline
   script injection, are blocked by the browser.
+- **Welcome tour:** it reuses `/api/signup` and `/api/login`, so every server rule and rate limit is unchanged. It keeps the
+  session token in memory only, and the only things it writes to `localStorage` are non-secret choices (interests, motion
+  style, companion). `onboarding-test.mjs` checks that a username, email or password never reaches storage.
 - **Tokens:** the access token is not in `localStorage`, and the long-lived cookie is HttpOnly, so an XSS bug cannot
   steal a lasting credential.
 - **User-visible text** (bios, chat, admin reasons) has control characters, bidi overrides (Trojan Source), zero-width
