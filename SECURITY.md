@@ -5,7 +5,7 @@ covered yet. This is one document: the original authentication notes and the lat
 have been merged, so every section describes the current behaviour.
 
 Relevant files: `auth.go`, `sessions.go`, `iam.go`, `admin.go`, `audit.go`, `netsec.go`, `safefetch.go`, `textsafe.go`,
-`store_iam.go`, `ws.go`, `main.go`, `db/migrations/000003_*`, `frontend/src/session.ts`, `frontend/vite.config.ts`,
+`store_iam.go`, `ws.go`, `chat.go`, `store_chat.go`, `links.go`, `share.go`, `main.go`, `db/migrations/000003_*`, `frontend/src/session.ts`, `frontend/vite.config.ts`,
 `frontend/scripts/security-check.mjs`. Studio uploads are covered in [docs/STUDIO.md](docs/STUDIO.md#upload-and-content-security).
 
 ---
@@ -24,6 +24,8 @@ matter for security.
 | `ADMIN_ALLOWED_CIDRS` | `127.0.0.1/32,::1/128` | IPs or ranges that may reach `/api/admin/*`. Anyone else gets a plain 404. |
 | `TRUSTED_PROXIES` | empty | Reverse proxies whose `X-Forwarded-For` is believed. **Required behind nginx, Caddy or Cloudflare**, otherwise every visitor shares the proxy's IP, which breaks rate limits and the admin allowlist. |
 | `OUTBOUND_ALLOWED_HOSTS` | empty | Hosts server code may fetch (the SSRF guard). Empty means no outbound fetches at all. |
+| `CHAT_RETENTION_DAYS` | `90` | How long saved chat lines are kept (1 to 3650). Older rows are purged every 6 hours. |
+| `PUBLIC_APP_URL` | unset | Public site address for absolute link-preview URLs (see [Deep links](#deep-links-room-codes-and-invitations)). |
 | `ADDR` | `:8080` | Listen address. |
 | `TLS_CERT_FILE`, `TLS_KEY_FILE` | unset | If both are set the server serves HTTPS and WSS itself. Otherwise run it behind a TLS-terminating reverse proxy. |
 | `VITE_API_URL`, `VITE_WS_URL` | `http://localhost:8080`, derived | Build time. The production build's CSP allows exactly these hosts. |
@@ -349,6 +351,9 @@ since):
 - **No MFA, no email verification, no password reset.** There is no way to recover a forgotten password. Admin role
   changes do not ask for the password again (step-up authentication).
 - **CSP uses `'unsafe-inline'` for styles** (Tailwind and animation libraries need it). Scripts are strict.
+- **Chat is stored in plain text.** Lab chats and direct messages are saved in PostgreSQL (`chat_messages`) for
+  `CHAT_RETENTION_DAYS` and are readable by anyone with database access. A DM can only be read through the API by
+  its two participants. There is no end-to-end encryption, and no way yet for a user to delete their own messages.
 - **Avatars are public by username** (needed for `<img>` tags).
 - **No CI.** No workflow is committed, so `govulncheck`, `npm audit`, the Go tests and `security-check.mjs` are manual.
   The vulnerability databases also need network access.
