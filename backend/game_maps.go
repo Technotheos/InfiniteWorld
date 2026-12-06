@@ -50,7 +50,7 @@ var (
 	cipherVars  = map[string]bool{"caesar": true, "base64": true, "hex": true, "binary": true}
 	bazaarVars  = map[string]bool{"estimate": true, "fib": true, "chain": true}
 	relicVars   = map[string]bool{"": true, "idol": true, "lantern": true, "mask": true} // "" = random relic
-	mysteryVars = map[string]bool{"": true, "museum": true, "lab": true, "liner": true} // "" = random case
+	mysteryVars = map[string]bool{"": true, "museum": true, "lab": true, "liner": true}  // "" = random case
 )
 
 var defaultTalkPrompts = []string{

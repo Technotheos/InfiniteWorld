@@ -157,7 +157,7 @@ func (m *relicMission) Start(now time.Time, players []string) {
 }
 
 func relicClamp(v, lo, hi float64) float64 { return math.Max(lo, math.Min(hi, v)) }
-func relicRound(v float64) float64          { return math.Round(v*10) / 10 }
+func relicRound(v float64) float64         { return math.Round(v*10) / 10 }
 func (m *relicMission) dist(p *relicPlayer) float64 {
 	return math.Hypot(p.x-m.rx, p.z-m.rz)
 }

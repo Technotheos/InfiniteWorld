@@ -20,9 +20,9 @@ import (
 // ---------------------------------------------------------------------------
 
 const (
-	dmPrefix       = "dm-"
-	maxDMRooms     = 20000
-	dmNotifyEvery  = 60 * time.Second
+	dmPrefix      = "dm-"
+	maxDMRooms    = 20000
+	dmNotifyEvery = 60 * time.Second
 )
 
 type dmRoom struct {

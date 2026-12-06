@@ -77,17 +77,17 @@ func TestNoteAddRulesAreServerSide(t *testing.T) {
 	}
 	// Everything malformed is refused outright.
 	bad := []map[string]any{
-		{"t": 3, "notes": []map[string]any{{"p": 69, "s": 20, "l": 2}}},              // no such track
-		{"t": -1, "notes": []map[string]any{{"p": 69, "s": 20, "l": 2}}},             // no such track
-		{"t": 1, "notes": []map[string]any{{"p": 23, "s": 20, "l": 2}}},              // below the bounded pitch range
-		{"t": 1, "notes": []map[string]any{{"p": 97, "s": 20, "l": 2}}},              // above it
-		{"t": 1, "notes": []map[string]any{{"p": 69, "s": -1, "l": 2}}},              // before the start
-		{"t": 1, "notes": []map[string]any{{"p": 69, "s": 64, "l": 1}}},              // 4 bars = 64 steps: past the end
-		{"t": 1, "notes": []map[string]any{{"p": 69, "s": 20, "l": 0}}},              // zero length
-		{"t": 1, "notes": []map[string]any{{"p": 69, "s": 60, "l": 5}}},              // runs off the end
-		{"t": 1, "notes": []map[string]any{{"p": 69, "s": 20, "l": 2, "v": 0}}},      // velocity out of range
-		{"t": 1, "notes": []map[string]any{{"p": 69, "s": 20, "l": 2, "v": 128}}},    // ...either side
-		{"t": 1, "notes": []map[string]any{}},                                        // empty
+		{"t": 3, "notes": []map[string]any{{"p": 69, "s": 20, "l": 2}}},                // no such track
+		{"t": -1, "notes": []map[string]any{{"p": 69, "s": 20, "l": 2}}},               // no such track
+		{"t": 1, "notes": []map[string]any{{"p": 23, "s": 20, "l": 2}}},                // below the bounded pitch range
+		{"t": 1, "notes": []map[string]any{{"p": 97, "s": 20, "l": 2}}},                // above it
+		{"t": 1, "notes": []map[string]any{{"p": 69, "s": -1, "l": 2}}},                // before the start
+		{"t": 1, "notes": []map[string]any{{"p": 69, "s": 64, "l": 1}}},                // 4 bars = 64 steps: past the end
+		{"t": 1, "notes": []map[string]any{{"p": 69, "s": 20, "l": 0}}},                // zero length
+		{"t": 1, "notes": []map[string]any{{"p": 69, "s": 60, "l": 5}}},                // runs off the end
+		{"t": 1, "notes": []map[string]any{{"p": 69, "s": 20, "l": 2, "v": 0}}},        // velocity out of range
+		{"t": 1, "notes": []map[string]any{{"p": 69, "s": 20, "l": 2, "v": 128}}},      // ...either side
+		{"t": 1, "notes": []map[string]any{}},                                          // empty
 		{"t": 1, "notes": []map[string]any{{"p": 69, "s": 20, "l": 2, "admin": true}}}, // unknown field
 	}
 	for i, b := range bad {

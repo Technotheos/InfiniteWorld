@@ -29,7 +29,7 @@ func TestSniffAudio(t *testing.T) {
 		[]byte("<!DOCTYPE html><html>"),
 		[]byte("\x89PNG\r\n\x1a\n"),
 		[]byte("MZ\x90\x00"),
-		{0xFF, 0xF1, 0x50, 0x80},                                        // AAC/ADTS is not accepted
+		{0xFF, 0xF1, 0x50, 0x80}, // AAC/ADTS is not accepted
 		append([]byte{0x1A, 0x45, 0xDF, 0xA3, 0x93, 0x42, 0x82, 0x88}, []byte("matroska")...), // video-capable container
 		nil,
 	}

@@ -40,7 +40,7 @@ const (
 	studioSteps        = 16
 	studioMinSwing     = 50 // percent: 50 is straight 16ths, 66 is triplet feel, 75 is the most the grid allows
 	studioMaxSwing     = 75
-	studioDefaultVol   = 80  // per-track fader, 0..100
+	studioDefaultVol   = 80 // per-track fader, 0..100
 	studioMaxMembers   = 12
 	studioMaxProducers = 8
 	studioMinBPM       = 60
@@ -155,12 +155,12 @@ type studioRoom struct {
 	banned      map[string]bool
 	nextColor   int
 
-	grid    [studioTracks][studioSteps]string
-	vel     [studioTracks][studioSteps]uint8 // 1..127 where a pad is on, else 0
-	kits    [studioTracks]string              // kit id per drum track, "" for the synth tracks
-	vol     [studioTracks]uint8               // fader 0..100
-	mute    [studioTracks]bool
-	swing   int                               // percent, studioMinSwing..studioMaxSwing
+	grid  [studioTracks][studioSteps]string
+	vel   [studioTracks][studioSteps]uint8 // 1..127 where a pad is on, else 0
+	kits  [studioTracks]string             // kit id per drum track, "" for the synth tracks
+	vol   [studioTracks]uint8              // fader 0..100
+	mute  [studioTracks]bool
+	swing int // percent, studioMinSwing..studioMaxSwing
 
 	// Phase 2A: the melody core (see studio_notes.go)
 	notes    []studioNote
@@ -176,10 +176,10 @@ type studioRoom struct {
 	filter   uint8 // master filter sweep, 100 = wide open
 	dlyDiv   string
 	dlyFB    uint8
-	bpm     int
-	epoch   int64   // server unix ms the current tempo segment began
-	offset  float64 // beat position at epoch
-	playing bool
+	bpm      int
+	epoch    int64   // server unix ms the current tempo segment began
+	offset   float64 // beat position at epoch
+	playing  bool
 
 	queue    []studioQueueItem
 	playingQ *studioPlaying
@@ -272,7 +272,7 @@ type studioTakeView struct {
 	DurMs     int      `json:"dur_ms"`
 	At        int64    `json:"at"`
 	Published bool     `json:"published"`
-	Need      []string `json:"need,omitempty"`  // contributors who have not agreed to publish yet
+	Need      []string `json:"need,omitempty"`   // contributors who have not agreed to publish yet
 	Agreed    []string `json:"agreed,omitempty"` // ...and who have
 }
 
@@ -308,16 +308,16 @@ type studioStateView struct {
 	Tracks      int                `json:"tracks"`
 	Steps       int                `json:"steps"`
 
-	Bars   int          `json:"bars"`
+	Bars   int           `json:"bars"`
 	Key    studioRoomKey `json:"key"`
-	Notes  []studioNote `json:"notes"`
-	Instr  []string     `json:"instr"`  // per melodic track
-	Send   [][]int      `json:"send"`   // per channel: [reverb, delay]
-	NVol   []int        `json:"nvol"`   // per melodic track
-	NMute  []bool       `json:"nmute"`
-	Filter int          `json:"filter"` // master filter, 100 = open
-	DlyDiv string       `json:"dly_div"`
-	DlyFB  int          `json:"dly_fb"`
+	Notes  []studioNote  `json:"notes"`
+	Instr  []string      `json:"instr"` // per melodic track
+	Send   [][]int       `json:"send"`  // per channel: [reverb, delay]
+	NVol   []int         `json:"nvol"`  // per melodic track
+	NMute  []bool        `json:"nmute"`
+	Filter int           `json:"filter"` // master filter, 100 = open
+	DlyDiv string        `json:"dly_div"`
+	DlyFB  int           `json:"dly_fb"`
 }
 
 func (r *studioRoom) heldByLocked() []string {

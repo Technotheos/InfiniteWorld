@@ -338,9 +338,9 @@ func TestBazaarEstimateTiers(t *testing.T) {
 			t.Fatalf("%s's guess was refused", name)
 		}
 	}
-	guess("ann", truth, 2)            // bullseye: double the stake, plus the closest-guess bonus
-	guess("ben", truth+span*0.10, 1)  // close: the stake
-	guess("cy", truth+span*2, 3)      // far off: lose the stake
+	guess("ann", truth, 2)           // bullseye: double the stake, plus the closest-guess bonus
+	guess("ben", truth+span*0.10, 1) // close: the stake
+	guess("cy", truth+span*2, 3)     // far off: lose the stake
 	m.Tick(now)
 	if m.net["ann"] != 240 || m.net["ben"] != 50 || m.net["cy"] != -200 {
 		t.Fatalf("unexpected payouts: %v", m.net)

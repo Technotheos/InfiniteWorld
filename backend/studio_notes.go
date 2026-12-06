@@ -29,12 +29,12 @@ const (
 	studioMinBars       = 1
 	studioMaxBars       = 8
 	studioDefaultBars   = 4
-	studioMaxNoteBatch  = 32  // one chord or arpeggio
+	studioMaxNoteBatch  = 32 // one chord or arpeggio
 	studioMaxNoteDel    = 64
 	studioMinPitch      = 24 // C1
 	studioMaxPitch      = 96 // C7
 	studioDefaultNoteV  = 100
-	studioMaxDelayFB   = 90 // delay feedback, percent
+	studioMaxDelayFB    = 90 // delay feedback, percent
 )
 
 // Note caps. They were one shared 256, which an 8-bar chord part plus melody plus 808 hits quickly, so each

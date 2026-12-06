@@ -61,14 +61,14 @@ type VoiceView struct {
 }
 
 type PlayerView struct {
-	Name      string  `json:"name"`
-	Ready     bool    `json:"ready"`
-	Connected bool    `json:"connected"`
-	Spectator bool    `json:"spectator"`
-	Host      bool    `json:"host"`
-	Score     int     `json:"score"`
-	Gain      int     `json:"gain"`
-	Progress  float64 `json:"progress"`
+	Name      string     `json:"name"`
+	Ready     bool       `json:"ready"`
+	Connected bool       `json:"connected"`
+	Spectator bool       `json:"spectator"`
+	Host      bool       `json:"host"`
+	Score     int        `json:"score"`
+	Gain      int        `json:"gain"`
+	Progress  float64    `json:"progress"`
 	Voice     *VoiceView `json:"voice,omitempty"`
 }
 
@@ -101,29 +101,29 @@ type FinalView struct {
 }
 
 type StateView struct {
-	Code     string       `json:"code"`
-	Public   bool         `json:"public"`     // open to anyone with the link; private rooms are shared by invitation
-	CanInvite bool        `json:"can_invite"` // you may make single-use invitations for this private room
-	Map      MapInfo      `json:"map"`
-	Phase    string       `json:"phase"`
-	You      string       `json:"you"`
-	Spectate bool         `json:"spectating"`
-	Players  []PlayerView `json:"players"`
-	Mission  int          `json:"mission"`  // index of the current mission, -1 before the game
-	Deadline int64        `json:"deadline"` // unix ms when this phase/puzzle ends, 0 if none
-	Now      int64        `json:"now"`      // server clock (unix ms) so clients can correct for skew
-	Brief    *BriefView   `json:"brief,omitempty"`
-	Play     any          `json:"play,omitempty"`    // public mission data
-	Private  any          `json:"private,omitempty"` // data only this player may see
-	Reveal   *RevealView  `json:"reveal,omitempty"`
-	Result   *FinalView   `json:"result,omitempty"`
+	Code      string       `json:"code"`
+	Public    bool         `json:"public"`     // open to anyone with the link; private rooms are shared by invitation
+	CanInvite bool         `json:"can_invite"` // you may make single-use invitations for this private room
+	Map       MapInfo      `json:"map"`
+	Phase     string       `json:"phase"`
+	You       string       `json:"you"`
+	Spectate  bool         `json:"spectating"`
+	Players   []PlayerView `json:"players"`
+	Mission   int          `json:"mission"`  // index of the current mission, -1 before the game
+	Deadline  int64        `json:"deadline"` // unix ms when this phase/puzzle ends, 0 if none
+	Now       int64        `json:"now"`      // server clock (unix ms) so clients can correct for skew
+	Brief     *BriefView   `json:"brief,omitempty"`
+	Play      any          `json:"play,omitempty"`    // public mission data
+	Private   any          `json:"private,omitempty"` // data only this player may see
+	Reveal    *RevealView  `json:"reveal,omitempty"`
+	Result    *FinalView   `json:"result,omitempty"`
 }
 
 type ChatMsg struct {
-	ID    int                 `json:"id"` // per-room, so reactions can point at a message
-	From  string              `json:"from"`
-	Text  string              `json:"text"`
-	At    int64               `json:"at"`
+	ID     int                 `json:"id"` // per-room, so reactions can point at a message
+	From   string              `json:"from"`
+	Text   string              `json:"text"`
+	At     int64               `json:"at"`
 	Reacts map[string][]string `json:"reacts,omitempty"` // emoji -> who reacted
 }
 

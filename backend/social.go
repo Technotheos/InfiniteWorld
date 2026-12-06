@@ -24,18 +24,18 @@ import (
 // ---------------------------------------------------------------------------
 
 var (
-	UserCardHandler      = AuthMiddleware(userCardHandler)
-	FollowHandler        = AuthMiddleware(followHandler(true))
-	UnfollowHandler      = AuthMiddleware(followHandler(false))
-	PeopleHandler        = AuthMiddleware(peopleHandler)
-	FriendsHandler       = AuthMiddleware(friendsHandler)
-	PrivacyHandler       = AuthMiddleware(privacyHandler)
-	UserSearchHandler    = AuthMiddleware(userSearchHandler)
-	DMOpenHandler        = AuthMiddleware(dmOpenHandler)
-	searchQueryRe        = regexp.MustCompile(`^[a-z0-9_.-]+$`)
-	socialNameRe         = regexp.MustCompile(`^[a-z0-9_.-]{3,32}$`)
-	socialActionLimiter  = newRateLimiter(60, time.Minute) // follow/unfollow/dm per user
-	socialSearchLimiter  = newRateLimiter(40, time.Minute)
+	UserCardHandler     = AuthMiddleware(userCardHandler)
+	FollowHandler       = AuthMiddleware(followHandler(true))
+	UnfollowHandler     = AuthMiddleware(followHandler(false))
+	PeopleHandler       = AuthMiddleware(peopleHandler)
+	FriendsHandler      = AuthMiddleware(friendsHandler)
+	PrivacyHandler      = AuthMiddleware(privacyHandler)
+	UserSearchHandler   = AuthMiddleware(userSearchHandler)
+	DMOpenHandler       = AuthMiddleware(dmOpenHandler)
+	searchQueryRe       = regexp.MustCompile(`^[a-z0-9_.-]+$`)
+	socialNameRe        = regexp.MustCompile(`^[a-z0-9_.-]{3,32}$`)
+	socialActionLimiter = newRateLimiter(60, time.Minute) // follow/unfollow/dm per user
+	socialSearchLimiter = newRateLimiter(40, time.Minute)
 )
 
 // cleanName lower-cases (usernames are stored lower-case) and validates.

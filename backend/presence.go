@@ -32,12 +32,12 @@ import (
 // ---------------------------------------------------------------------------
 
 const (
-	countsEvery      = 3 * time.Second
-	socialCacheTTL   = 20 * time.Second
-	maxLobbyPerUser  = 5
-	lobbyMsgRate     = 2.0
-	lobbyMsgBurst    = 5.0
-	maxSocialCache   = 20000
+	countsEvery     = 3 * time.Second
+	socialCacheTTL  = 20 * time.Second
+	maxLobbyPerUser = 5
+	lobbyMsgRate    = 2.0
+	lobbyMsgBurst   = 5.0
+	maxSocialCache  = 20000
 )
 
 // RoomRef is where a player currently is.
