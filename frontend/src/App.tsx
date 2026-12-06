@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Login } from './components/Login';
 import { GameRoom, createRoom, quickPlay } from './game';
 import { Signup } from './components/Signup';
+import { Welcome } from './onboarding/Welcome';
+import { hasSeenWelcome } from './onboarding/profile';
 import Home from './pages/Home';
 import { ChainSecurityLab } from './game/chain-lab';
 import { useEngineStatus } from './hooks/useEngineStatus';
@@ -50,6 +52,8 @@ function AppInner() {
   // asked the server whether the refresh cookie still holds a valid login.
   const [session, setSessionState] = useState<Session | null>(getSession());
   const [booting, setBooting] = useState(true);
+  // True once someone chose the plain one-page sign-up form instead of the welcome tour (this visit only).
+  const [quickSignup, setQuickSignup] = useState(false);
   const token = session?.token ?? null;
   const username = session?.username ?? null;
   const signedIn = Boolean(token && username);
@@ -151,9 +155,27 @@ function AppInner() {
   // 1. Signed out: a 404 stays a 404 (it reveals nothing), everything else asks for a login.
   if (!token || !username) {
     if (route.name === 'notfound') return <NotFound onHome={() => navigate(paths.home())} />;
+    // New people get the welcome tour: always on /signup, and on the front page the first time they ever visit.
+    const welcome = (
+      <Welcome
+        onSignIn={() => navigate(paths.login())}
+        onQuickForm={() => {
+          setQuickSignup(true);
+          navigate(paths.signup());
+        }}
+        onLaunch={(recommended) => {
+          // Back to the page they were headed for (a room link, say), else the first mission the tour suggested.
+          // The front page is what the "remember where they were" effect stores for a first visit, so it does not count.
+          const next = takeIntent();
+          navigate(next && next !== paths.home() ? next : recommended, { replace: true });
+        }}
+      />
+    );
     if (route.name === 'signup') {
+      if (!quickSignup) return welcome;
       return <Signup onSignupSuccess={() => navigate(paths.login())} onSwitchToLogin={() => navigate(paths.login())} />;
     }
+    if (route.name === 'home' && !hasSeenWelcome()) return welcome;
     return (
       <Login
         onLoginSuccess={() => {
