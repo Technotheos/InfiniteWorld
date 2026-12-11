@@ -1,7 +1,6 @@
 # InfiniteWorld
 
-A real-time app of rooms, games, labs and a shared music studio, with real accounts and a server that
-referees everything. Built as an alternative to the fakeness of social media.
+An INFINITE WORLD of Creativity, Activity, Intellectuality, and Fun.
 
 > **Status: early development.** Not production ready. Read [Known limitations](#known-limitations) and
 > [SECURITY.md](SECURITY.md) before exposing it to anyone.
