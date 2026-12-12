@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
 import { ArrowLeft, Check, Lightbulb } from 'lucide-react';
 import type { Mission } from './missions';
+import { Bench } from './Bench';
 import { SimStage } from './SimStage';
+import { BASE_XP, BONUS_XP } from './progress';
 import { FOCUS } from './ui';
 
 /* ========================================================================== */
@@ -16,8 +18,7 @@ export const STAGES: { id: Stage; label: string }[] = [
   { id: 'patch', label: 'Patch' },
   { id: 'debrief', label: 'Debrief' },
 ];
-export const BASE_XP = 100;
-export const BONUS_XP = 25;
+export { BASE_XP, BONUS_XP };
 
 export function MissionView({
   mission,
@@ -173,16 +174,26 @@ export function MissionView({
             autoPlay={patched}
             runToken={runToken}
           />
+          {unlocked >= 1 && <Bench key={mission.id} mission={mission} />}
         </div>
 
         {/* Right: stage content */}
         <div className="xl:col-span-2 space-y-4">
           {stage === 'brief' && (
             <div className={panel}>
+              <div className="flex flex-wrap gap-2 mb-3 text-[11px]">
+                <span className="px-2.5 py-1 rounded-full border border-[#ff5d4a]/40 bg-[#ff5d4a]/10 text-[#ffb4aa]">{mission.vulnClass}</span>
+                <span className="px-2.5 py-1 rounded-full border border-white/10 bg-white/5 text-[#c9c4d2]">{mission.difficulty}</span>
+              </div>
               <div className="space-y-3 text-sm leading-relaxed text-[#d8d3df]">
                 {mission.story.map((p) => (
                   <p key={p}>{p}</p>
                 ))}
+              </div>
+              <div className="mt-4 rounded-xl border border-[#9b8cff]/30 bg-[#9b8cff]/[0.07] px-3 py-2.5">
+                <div className="text-[10px] font-mono tracking-[0.2em] text-[#9b8cff]">THE PROPERTY TO PROTECT</div>
+                <div className="font-mono text-[12px] text-[#eee9dc] mt-1 break-words">{mission.invariant.expr}</div>
+                <p className="text-xs text-[#a49fb0] mt-1.5 leading-relaxed">{mission.invariant.note}</p>
               </div>
               <dl className="mt-5 grid grid-cols-1 gap-2">
                 {mission.facts.map((f) => (
@@ -213,7 +224,7 @@ export function MissionView({
                 ))}
               </ul>
               <p className="text-xs text-[#a49fb0] mt-4">
-                This is an educational simulation of a public incident. Drag the scene to look around, or scrub the timeline.
+                This is an educational simulation of a public incident. Drag the scene to look around, step through with the arrow buttons, and open the wire inspector and experiment bench under the scene to see the exact call, state and checks.
               </p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <button className={primary} onClick={() => go('audit')}>
@@ -356,7 +367,39 @@ export function MissionView({
                   <li key={l}>{l}</li>
                 ))}
               </ul>
-              <p className="text-xs text-[#a49fb0] mt-4">{mission.sources}</p>
+
+              <div className="mt-5">
+                <div className="text-[10px] font-mono tracking-[0.2em] text-[#9b8cff] mb-2">TECHNICAL DEEP DIVE</div>
+                <div className="space-y-2">
+                  {mission.deepDive.map((d, i) => (
+                    <details key={d.title} className="group rounded-xl border border-white/10 bg-black/30 open:bg-black/40" open={i === 0}>
+                      <summary className={`cursor-pointer list-none px-3.5 py-2.5 text-sm font-semibold text-[#eee9dc] flex items-center justify-between gap-3 rounded-xl ${FOCUS}`}>
+                        <span>{d.title}</span>
+                        <span className="text-[#e9b872] text-xs transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                      </summary>
+                      <div className="px-3.5 pb-3.5 space-y-2.5">
+                        <p className="text-[13px] text-[#d8d3df] leading-relaxed">{d.body}</p>
+                        {d.code && (
+                          <pre className="font-mono text-[11.5px] leading-relaxed text-[#c8f7ef] bg-black/50 border border-white/10 rounded-lg px-3 py-2 overflow-x-auto">
+                            {d.code}
+                          </pre>
+                        )}
+                      </div>
+                    </details>
+                  ))}
+                </div>
+              </div>
+
+              <div className="mt-5">
+                <div className="text-[10px] font-mono tracking-[0.2em] text-[#9b8cff] mb-2">HOW A DEFENDER WOULD SPOT IT</div>
+                <ul className="space-y-1.5 text-[13px] text-[#d8d3df] leading-relaxed list-disc pl-5 marker:text-[#5eead4]">
+                  {mission.detect.map((d) => (
+                    <li key={d}>{d}</li>
+                  ))}
+                </ul>
+              </div>
+
+              <p className="text-xs text-[#a49fb0] mt-5">{mission.sources}</p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <button className={primary} onClick={onBack}>
                   Back to the sector map
