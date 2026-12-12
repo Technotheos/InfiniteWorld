@@ -431,7 +431,7 @@ export default function Home({
                   </div>
                   <h3 className="iw-display text-4xl sm:text-5xl font-light mt-3">Chain Security Lab</h3>
                   <p className="text-sm text-[#c9c4d2] leading-relaxed mt-3 max-w-xl">
-                    Replay the exploits behind Wormhole and Aurora in 3D, find the flaw in the code, and choose the patch that closes it.
+                    Replay four real bridge exploits (Wormhole, Aurora, Nomad and Ronin) in 3D, inspect the calls, find the flaw in the code, and choose the patch that closes it.
                   </p>
                   <div className="mt-6 flex flex-wrap items-center gap-4">
                     <button
