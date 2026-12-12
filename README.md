@@ -7,11 +7,7 @@ An INFINITE WORLD of Creativity, Activity, Intellectuality, and Fun.
 
 ## Why this exists
 
-I'm tired of social media and how fake it is. I'm also tired of my own laziness: I hate wasting time even
-though I do it all the time, and I want to change that by building something new and creative, with robust,
-efficient and secure engineering. I'm not a senior engineer or an elite security researcher yet. I'm a curious
-kid who wants to build things and see systems at lower, multi-layered levels. Let's see where this project
-takes us. Ideas and designs for the app, the mascots and the engineering are very welcome.
+Regular Social Media Apps are very draining most of the time with no purpose or goals that unite or drive us, we are literally wasting most of our time scrolling reels, watching other people fake lives, comparing ourselves, and just get depressed after all, with no return of our invested time, even making or maintaing relationships in social media apps isn't appealing at all, simply because the way the apps work is corrupted or not efficient or intended to make us better socially, financially, mentally, or in terms of skills. Infinite World is simple guide people to become better while enjoying their time and socializing with other like-minded people.
 
 ## What's inside
 
