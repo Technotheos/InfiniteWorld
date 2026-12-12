@@ -1,6 +1,10 @@
 /** Mission progress, stored per browser. Shared by the room and the Home hub. */
 export const STORAGE_KEY = 'iw.missions.v1';
 
+/** XP for charting a mission, and the bonus for each clean stage (no hint or wrong guess). */
+export const BASE_XP = 100;
+export const BONUS_XP = 25;
+
 /** mission id -> XP earned */
 export type Progress = Record<string, number>;
 
