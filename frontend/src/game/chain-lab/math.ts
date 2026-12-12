@@ -5,6 +5,12 @@ export type V3 = [number, number, number];
 export interface Cam {
   yaw: number;
   pitch: number;
+  /** Look-at point (the scene centre when omitted). The follow camera drives this. */
+  fx?: number;
+  fy?: number;
+  fz?: number;
+  /** 1 = default framing; above 1 moves in. */
+  zoom?: number;
 }
 
 export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -35,12 +41,18 @@ export function makeProjector(cam: Cam, w: number, h: number) {
   const cp = Math.cos(cam.pitch);
   const sp = Math.sin(cam.pitch);
   const D = 22;
-  const unit = w / 21;
+  const unit = (w / 21) * (cam.zoom ?? 1);
+  const fx = cam.fx ?? 0;
+  const fy = cam.fy ?? 0;
+  const fz = cam.fz ?? 0;
   return (p: V3) => {
-    const x1 = p[0] * cy - p[2] * sy;
-    const z1 = p[0] * sy + p[2] * cy;
-    const y2 = p[1] * cp + z1 * sp;
-    const z2 = -p[1] * sp + z1 * cp;
+    const px = p[0] - fx;
+    const py = p[1] - fy;
+    const pz = p[2] - fz;
+    const x1 = px * cy - pz * sy;
+    const z1 = px * sy + pz * cy;
+    const y2 = py * cp + z1 * sp;
+    const z2 = -py * sp + z1 * cp;
     const depth = D + z2;
     const s = (unit * D) / depth;
     return { x: w / 2 + x1 * s, y: h * 0.54 - y2 * s, s, d: depth };
