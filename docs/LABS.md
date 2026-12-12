@@ -52,12 +52,61 @@ attacker really did.
 
 ## Chain Security Lab
 
-Replays real blockchain-bridge incidents in a small simulation, then asks you to find the line that trusted the wrong
-thing and patch it. It runs entirely in the browser.
+Replays four real blockchain-bridge incidents in a small simulation, then asks you to find the line that trusted the
+wrong thing and patch it. It runs entirely in the browser.
 
-| Mission | Incident | Level |
-|---|---|---|
-| Wormhole | February 2022: a forged signature check mints 120,000 wETH from nothing (about $320M) | Intermediate |
-| Aurora Rainbow Bridge | April 2022: a `DELEGATECALL` tricks the bridge into paying twice (a $6M bounty) | Advanced |
+| Mission | Incident | Bug class | Level |
+|---|---|---|---|
+| Wormhole | February 2022: a forged signature check mints 120,000 wETH from nothing (about $320M) | Missing account validation | Intermediate |
+| Aurora Rainbow Bridge | April 2022: a `DELEGATECALL` tricks the bridge into paying twice (a $6M bounty) | Context confusion | Advanced |
+| Nomad | August 2022: a trusted root of `0x00` makes every unproven message look valid (about $190M) | Unsafe default / bad initialization | Intermediate |
+| Ronin | March 2022: 5 of 9 validator keys reachable through one operator (about $625M) | Key compromise, non-independent quorum | Advanced |
 
-Missions are data in `chain-lab/missions.ts`; XP and rank come from `chain-lab/progress.ts` and appear on the Home card.
+A perfect run of all four missions (100 XP plus two 25 XP bonuses each) earns exactly the top rank, Astronomer.
+
+### How a mission plays
+
+Briefing, Replay, Audit, Patch, Debrief. The replay is a 3D canvas scene with these teaching aids:
+
+- **Wire inspector** (under the scene). For every step: the call as a developer reads it, the decoded fields and
+  storage reads, and the checks the receiving contract ran. Click a step to jump to it.
+- **Live invariant.** Each mission states the property the bridge must keep (for example
+  `Σ wETH minted ≤ Σ ETH locked`) and shows Holds or Violated as the replay runs.
+- **Balance sheet.** Backing against claims on a log scale, with the unbacked gap called out.
+- **Check cards on the canvas.** When a packet lands, the receiving component's checks tick off one at a time. A check
+  drawn amber and marked "never run" is the missing validation that makes the exploit possible. In the patched replay
+  the same card shows the check that now rejects it.
+- **Follow camera, dimming, flow edges and state badges.** The camera eases toward the action, uninvolved actors step
+  back, every step's path stays drawn once it has landed, and badges record what a component now believes
+  (for example `confirmAt[0x00] = 1`). Packets carry a payload line (a hash, an opcode, a calldata fragment).
+- **Transport.** Play, restart, previous and next step, 0.5x/1x/2x speed, a follow toggle, and a tick on the scrubber
+  for each step.
+- **Experiment bench.** After the replay, flip the vulnerable condition yourself (the account passed in, the call
+  opcode, the initial root, the number of keys one operator holds) and see the outcome.
+- **Technical deep dive** in the debrief, plus the signals a defender could have alerted on.
+
+### Code
+
+| File | Purpose |
+|---|---|
+| `chain-lab/types.ts` | The mission data model |
+| `chain-lab/incidents/*.ts` | One file per incident: story, steps, technical data, code audit, bench, patches, deep dive |
+| `chain-lab/missions.ts` | The mission list, sector-map positions and `TEASERS` (empty: all four are playable) |
+| `chain-lab/timeline.ts` | Pure functions of time: step windows, meters, badges |
+| `chain-lab/renderer.ts` | The canvas scene, including the check card |
+| `chain-lab/SimStage.tsx` | Canvas, balance sheet, transport and follow camera |
+| `chain-lab/Inspector.tsx`, `Bench.tsx` | The wire inspector and the experiment bench |
+| `chain-lab/progress.ts` | XP and rank, stored in `iw.missions.v1` |
+
+**Adding a mission.** Create `incidents/<id>.ts` exporting a `Mission`, add it to `MISSIONS`, `MAP_ORDER` and
+`NODE_POS` in `missions.ts`, then run `npm run test:chain`. The conventions the validator enforces:
+
+- `meters` is a pair: the first is the backing, the second the claims against it.
+- Exactly one step has `blockable: true`. It must not carry `after`, must show a skipped check in `tech`, and must
+  show a failing check in `techBlocked`. The patched replay stops at that step.
+- Every line of the code audit that is not vulnerable needs a `note`, which is shown for a wrong guess.
+- The bench must open on the vulnerable setup and be able to reach a safe one.
+- The invariant holds before the attack and in the patched replay, and is violated at the end of the original.
+
+Replay times are kept under 45 seconds. Dollar figures are as reported at the time; amounts inside a replay are
+illustrative. Code is simplified for teaching and is not the original source.
