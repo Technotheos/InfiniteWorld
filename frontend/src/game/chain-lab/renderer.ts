@@ -1,6 +1,23 @@
 import { FLOOR, clamp, easeInOut, easeOut, glow, hash, lerp, makeProjector, rgba, ring, rot, strokePts, type Cam, type Hue, type Projector, type V3 } from './math';
-import type { Actor, Mission } from './missions';
-import { TRAVEL, actorFx, arriveAt, outcomeHue, packetHue, startAt, type EStep } from './timeline';
+import type { Actor, Badge, Mission, Tone } from './missions';
+import {
+  CARD_HOLD,
+  CHECK_GAP,
+  CHECK_LEAD,
+  TRAVEL,
+  actorFx,
+  arriveAt,
+  badgesAt,
+  outcomeHue,
+  packetHue,
+  startAt,
+  stepIndexAt,
+  techOf,
+  type EStep,
+} from './timeline';
+
+const MONO = 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+const toneHue = (t: Tone): Hue => (t === 'ok' ? 'mint' : t === 'bad' ? 'ember' : 'gold');
 
 /* ========================================================================== */
 /*  3D scene renderer (dependency-free canvas)                                */
@@ -96,7 +113,7 @@ export function drawActor(
   }
 }
 
-export function drawLabel(ctx: CanvasRenderingContext2D, P: Projector, a: Actor) {
+export function drawLabel(ctx: CanvasRenderingContext2D, P: Projector, a: Actor, badge?: Badge) {
   const c = P(a.pos);
   const y = c.y + c.s * 1.95 + 12;
   ctx.textAlign = 'center';
@@ -108,6 +125,159 @@ export function drawLabel(ctx: CanvasRenderingContext2D, P: Projector, a: Actor)
     ctx.fillStyle = 'rgba(164,159,176,0.9)';
     ctx.fillText(a.sub, c.x, y + 14);
   }
+  if (badge) {
+    // A persistent state label: what this component now believes or holds.
+    const hue = toneHue(badge.tone);
+    ctx.font = `600 10px ${MONO}`;
+    const tw = ctx.measureText(badge.text).width + 14;
+    const bx = c.x - tw / 2;
+    const by = y + (a.sub ? 22 : 8);
+    ctx.fillStyle = rgba(hue, 0.14);
+    ctx.strokeStyle = rgba(hue, 0.75);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, tw, 17, 8.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = rgba(hue, 1);
+    ctx.fillText(badge.text, c.x, by + 12);
+  }
+}
+
+/** Greedy word wrap into at most `max` lines, with an ellipsis if the text still does not fit. */
+function wrapText(ctx: CanvasRenderingContext2D, text: string, width: number, max: number): string[] {
+  const words = text.split(' ');
+  const lines: string[] = [];
+  let line = '';
+  for (const word of words) {
+    const test = line ? `${line} ${word}` : word;
+    if (ctx.measureText(test).width <= width || !line) line = test;
+    else {
+      lines.push(line);
+      line = word;
+    }
+  }
+  if (line) lines.push(line);
+  if (lines.length > max) {
+    const kept = lines.slice(0, max);
+    kept[max - 1] = kept[max - 1].replace(/.{0,3}$/, '') + '…';
+    return kept;
+  }
+  return lines;
+}
+
+/**
+ * The verification card: the checks the receiving contract runs, ticked off one by one.
+ * A check the vulnerable code never runs is drawn amber, because the absence is the bug.
+ */
+function drawCheckCard(
+  ctx: CanvasRenderingContext2D,
+  P: Projector,
+  w: number,
+  h: number,
+  target: Actor,
+  s: EStep,
+  dt: number,
+) {
+  const checks = techOf(s)?.checks;
+  if (!checks || !checks.length) return;
+  const c = P(target.pos);
+  const cw = Math.min(318, w * 0.66);
+  const pad = 10;
+  const textW = cw - pad * 2 - 18;
+
+  ctx.font = `500 10.5px ${MONO}`;
+  const wrapped = checks.map((k) => wrapText(ctx, k.skipped ? `${k.label} · never run` : k.label, textW, 2));
+  const rowH = wrapped.map((l) => l.length * 13 + 6);
+  const head = 26;
+  const foot = 24;
+  const ch = head + rowH.reduce((a, b) => a + b, 0) + foot;
+
+  let x = c.x + c.s * 1.9;
+  if (x + cw > w - 8) x = c.x - c.s * 1.9 - cw;
+  x = Math.max(8, Math.min(w - cw - 8, x));
+  const y = Math.max(62, Math.min(h - ch - 98, c.y - ch / 2));
+
+  const fadeIn = clamp(dt / 0.25);
+  const fadeOut = clamp((CARD_HOLD - dt) / 0.3);
+  const alpha = Math.min(fadeIn, fadeOut);
+  if (alpha <= 0) return;
+
+  const border: Hue = s.blocked ? 'mint' : s.kind === 'bad' ? 'ember' : 'mint';
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = 'rgba(6,5,11,0.9)';
+  ctx.strokeStyle = rgba(border, 0.8);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(x, y, cw, ch, 10);
+  ctx.fill();
+  ctx.stroke();
+
+  // Header
+  ctx.textAlign = 'left';
+  ctx.font = `700 10px ${MONO}`;
+  ctx.fillStyle = rgba('ice', 0.7);
+  ctx.fillText(`CHECKS · ${target.label}`.toUpperCase().slice(0, 44), x + pad, y + 17);
+
+  let ry = y + head;
+  let revealed = 0;
+  checks.forEach((k, i) => {
+    const at = CHECK_LEAD + i * CHECK_GAP;
+    const shown = dt >= at;
+    if (shown) revealed++;
+    const fade = shown ? clamp((dt - at) / 0.2) : 0;
+    const bad = !k.pass;
+    const hue: Hue = k.skipped ? 'gold' : bad ? 'ember' : 'mint';
+    const iy = ry + 7;
+    const ix = x + pad + 6;
+
+    // Icon: hollow while pending, then tick, cross or warning
+    ctx.lineWidth = 1.6;
+    if (!shown) {
+      ctx.strokeStyle = 'rgba(164,159,176,0.45)';
+      ctx.beginPath();
+      ctx.arc(ix, iy, 5, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = rgba(hue, fade);
+      ctx.beginPath();
+      if (k.skipped) {
+        ctx.moveTo(ix, iy - 5);
+        ctx.lineTo(ix, iy + 1);
+        ctx.moveTo(ix, iy + 4);
+        ctx.lineTo(ix, iy + 4.1);
+      } else if (bad) {
+        ctx.moveTo(ix - 4, iy - 4);
+        ctx.lineTo(ix + 4, iy + 4);
+        ctx.moveTo(ix + 4, iy - 4);
+        ctx.lineTo(ix - 4, iy + 4);
+      } else {
+        ctx.moveTo(ix - 4.5, iy);
+        ctx.lineTo(ix - 1, iy + 3.5);
+        ctx.lineTo(ix + 5, iy - 4);
+      }
+      ctx.stroke();
+    }
+
+    ctx.font = `500 10.5px ${MONO}`;
+    ctx.fillStyle = shown ? rgba(k.skipped ? 'gold' : bad ? 'ember' : 'ice', 0.55 + 0.45 * fade) : 'rgba(164,159,176,0.5)';
+    wrapped[i].forEach((ln, j) => ctx.fillText(ln, x + pad + 18, ry + 11 + j * 13));
+    ry += rowH[i];
+  });
+
+  // Verdict appears once every check has been read out
+  if (revealed === checks.length) {
+    const vt = dt - (CHECK_LEAD + (checks.length - 1) * CHECK_GAP) - 0.25;
+    if (vt > 0) {
+      const accepted = !s.blocked;
+      const hue: Hue = s.blocked ? 'mint' : s.kind === 'bad' ? 'ember' : 'mint';
+      ctx.font = `700 11px ${MONO}`;
+      ctx.fillStyle = rgba(hue, clamp(vt / 0.25));
+      ctx.fillText(accepted ? '→ ACCEPTED' : '→ REJECTED', x + pad, y + ch - 9);
+    }
+  }
+  ctx.restore();
 }
 
 export function renderScene(
@@ -173,9 +343,42 @@ export function renderScene(
   }
   ctx.stroke();
 
-  // Actors, far to near
+  // Flow edges: the path every step takes. Landed steps stay lit, so the whole attack stays readable.
+  const cur = stepIndexAt(steps.length, t);
+  steps.forEach((s, i) => {
+    const A = byId.get(s.from);
+    const B = byId.get(s.to);
+    if (!A || !B) return;
+    const dist = Math.hypot(B.pos[0] - A.pos[0], B.pos[1] - A.pos[1], B.pos[2] - A.pos[2]);
+    const H = Math.min(2.6, 0.3 * dist + 0.6);
+    const pts = Array.from({ length: 29 }, (_, k) => {
+      const tau = k / 28;
+      return P([
+        lerp(A.pos[0], B.pos[0], tau),
+        lerp(A.pos[1], B.pos[1], tau) + Math.sin(Math.PI * tau) * H,
+        lerp(A.pos[2], B.pos[2], tau),
+      ]);
+    });
+    const landed = t >= arriveAt(i);
+    const live = i === cur && t >= startAt(i);
+    const hue = landed ? outcomeHue(s) : packetHue(s);
+    ctx.setLineDash(landed ? [] : [3, 7]);
+    ctx.lineDashOffset = -time * 14;
+    strokePts(ctx, pts, rgba(hue, live ? 0.5 : landed ? 0.26 : 0.07), live ? 1.8 : 1.1);
+    ctx.setLineDash([]);
+  });
+
+  // Actors, far to near. Everyone not involved in the current step steps back.
+  const active = steps[cur];
+  const dimOthers = t >= startAt(0) - 0.1 && t < arriveAt(steps.length - 1) + 1.2;
+  const badges = badgesAt(steps, t);
   const order = [...mission.actors].sort((a, b) => P(b.pos).d - P(a.pos).d);
-  order.forEach((a) => drawActor(ctx, P, a, time, actorFx(a.id, steps, t)));
+  order.forEach((a) => {
+    const involved = !dimOthers || a.id === active.from || a.id === active.to;
+    ctx.globalAlpha = involved ? 1 : a.id in badges ? 0.7 : 0.4;
+    drawActor(ctx, P, a, time, actorFx(a.id, steps, t));
+  });
+  ctx.globalAlpha = 1;
 
   // Packets with trails
   steps.forEach((s, i) => {
@@ -209,19 +412,29 @@ export function renderScene(
     // Chip
     ctx.globalCompositeOperation = 'source-over';
     ctx.font = '600 11px Manrope, ui-sans-serif, system-ui, sans-serif';
-    const tw = ctx.measureText(s.chip).width + 16;
-    const cx = head.x + 14;
-    const cy = head.y - 26;
-    ctx.fillStyle = 'rgba(6,5,11,0.82)';
+    const chipW = ctx.measureText(s.chip).width + 16;
+    ctx.font = `500 9.5px ${MONO}`;
+    const payW = s.payload ? ctx.measureText(s.payload).width + 16 : 0;
+    const tw = Math.max(chipW, payW);
+    const th = s.payload ? 34 : 20;
+    const cx = Math.min(head.x + 14, w - tw - 6);
+    const cy = head.y - 26 - (th - 20);
+    ctx.fillStyle = 'rgba(6,5,11,0.86)';
     ctx.strokeStyle = rgba(hue, 0.7);
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(cx, cy, tw, 20, 10);
+    ctx.roundRect(cx, cy, tw, th, 10);
     ctx.fill();
     ctx.stroke();
     ctx.fillStyle = rgba(hue, 1);
     ctx.textAlign = 'left';
+    ctx.font = '600 11px Manrope, ui-sans-serif, system-ui, sans-serif';
     ctx.fillText(s.chip, cx + 8, cy + 14);
+    if (s.payload) {
+      ctx.font = `500 9.5px ${MONO}`;
+      ctx.fillStyle = 'rgba(190,214,255,0.8)';
+      ctx.fillText(s.payload, cx + 8, cy + 27);
+    }
     ctx.globalCompositeOperation = 'lighter';
   });
 
@@ -267,12 +480,25 @@ export function renderScene(
 
   // Labels and vignette on top, without additive blending
   ctx.globalCompositeOperation = 'source-over';
-  mission.actors.forEach((a) => drawLabel(ctx, P, a));
+  mission.actors.forEach((a) => {
+    const involved = !dimOthers || a.id === active.from || a.id === active.to;
+    ctx.globalAlpha = involved ? 1 : a.id in badges ? 0.8 : 0.45;
+    drawLabel(ctx, P, a, badges[a.id]);
+  });
+  ctx.globalAlpha = 1;
   const vg = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.3, w / 2, h / 2, Math.max(w, h) * 0.75);
   vg.addColorStop(0, 'rgba(6,5,11,0)');
   vg.addColorStop(1, 'rgba(6,5,11,0.7)');
   ctx.fillStyle = vg;
   ctx.fillRect(-20, -20, w + 40, h + 40);
+
+  // The check card sits above the vignette so it stays legible.
+  steps.forEach((s, i) => {
+    const dt = t - arriveAt(i);
+    if (dt < 0 || dt > CARD_HOLD) return;
+    const B = byId.get(s.to);
+    if (B) drawCheckCard(ctx, P, w, h, B, s, dt);
+  });
   ctx.restore();
 }
 
