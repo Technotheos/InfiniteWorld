@@ -1,26 +1,33 @@
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronDown, Music, Pause, Play, Plus, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume1, Volume2, VolumeX, X,
 } from 'lucide-react';
-import { useRouter } from '../router';
 import { FOCUS } from '../game/chain-lab/ui';
 import {
   addFiles, cycleRepeat, dismissMicNotice, isBad, next, playIndex, prev, removeTrack, seek, setVolume, toggle, toggleMute,
   toggleShuffle, useMusic, type Track,
 } from './musicStore';
+import { useMusicSlot } from './musicSlot';
 import './music.css';
 
 /**
- * The now-playing capsule: one quiet control, same corner on every page, three states:
- *   idle      a 40px glass button (nothing loaded)
- *   compact   a 260px pill: disc, title, play/pause, next, progress line
- *   expanded  a 320px card: seek, transport, volume, playlist, drop zone (a bottom sheet on phones)
+ * The music player, in two parts that share one store (musicStore.ts):
+ *
+ *   Badge  a small round control that lives on the profile picture's ring (Home) and grows out of the picture the
+ *          moment music is added. It shows the song's cover (or the gold-violet disc), and while music plays a neon-blue
+ *          dot circles it in step with the profile ring's own dot. Pages without a profile ring get it in the top-left.
+ *   Card   click the badge and a card opens right under it (a bottom sheet on phones): seek, transport, volume,
+ *          playlist, drop zone.
+ *
  * It is mounted once in App, so the music keeps playing across pages.
  */
 
-const GLASS = 'bg-[#0d0b16]/75 backdrop-blur-xl border border-white/10 shadow-2xl shadow-black/40';
+const GLASS = 'bg-[#0d0b16]/80 backdrop-blur-xl border border-white/10 shadow-2xl shadow-black/40';
 const ICON_BTN = `grid place-items-center rounded-full text-[#a49fb0] transition-colors hover:text-[#eee9dc] ${FOCUS}`;
 const ACCEPT = 'audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.weba';
+const BLUE = '#3ea6ff';
+const CARD_W = 320;
 
 const fmt = (s: number) => {
   if (!Number.isFinite(s) || s < 0) return '–:––';
@@ -28,29 +35,76 @@ const fmt = (s: number) => {
   return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 };
 
+function useWide() {
+  const [wide, setWide] = useState(() => window.matchMedia('(min-width: 640px)').matches);
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 640px)');
+    const on = () => setWide(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
+/** Where the card should open: just under the profile ring (kept up to date while open), or a default corner. */
+function useAnchor(slot: HTMLElement | null, active: boolean) {
+  const [pos, setPos] = useState<{ left: number; top: number }>({ left: 68, top: 76 });
+  const measure = useCallback(() => {
+    const maxLeft = Math.max(8, window.innerWidth - CARD_W - 16);
+    if (!slot) return setPos({ left: Math.min(68, maxLeft), top: 76 });
+    const r = slot.getBoundingClientRect();
+    setPos({ left: Math.max(8, Math.min(r.left - 8, maxLeft)), top: Math.max(8, r.bottom + 14) });
+  }, [slot]);
+  useLayoutEffect(() => {
+    if (!active) return;
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true); // Home scrolls inside <main>
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
+    };
+  }, [active, measure]);
+  return pos;
+}
+
 export function MusicPlayer() {
   const m = useMusic();
-  const { route } = useRouter();
+  const slot = useMusicSlot();
+  const wide = useWide();
   const [open, setOpen] = useState(false);
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const anchor = useAnchor(slot, open && wide);
 
   const has = m.tracks.length > 0;
   const track: Track | undefined = m.tracks[m.index];
-  // In the Chain Lab the transport controls sit near this corner: while a replay may be running, shrink to the disc.
-  const discOnly = route.name === 'lab-chain' && has && !open;
-  const mode: 'idle' | 'disc' | 'compact' | 'expanded' = open ? 'expanded' : !has ? 'idle' : discOnly ? 'disc' : 'compact';
 
-  // Escape folds the card back down.
+  const close = useCallback((refocus = true) => {
+    setOpen(false);
+    if (refocus) document.querySelector<HTMLElement>('[data-music-badge] button')?.focus();
+  }, []);
+
+  // Open: move focus into the card so Space and the arrows work at once. Escape or a click elsewhere closes it.
   useEffect(() => {
     if (!open) return;
+    cardRef.current?.focus({ preventScroll: true });
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') close();
+    };
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (t?.closest('[data-music-card], [data-music-badge]')) return;
+      close(false);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+    window.addEventListener('pointerdown', onDown);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onDown);
+    };
+  }, [open, close]);
 
   const pick = () => fileRef.current?.click();
   const onPicked = () => {
@@ -58,7 +112,6 @@ export function MusicPlayer() {
     if (f && f.length) addFiles(f);
     if (fileRef.current) fileRef.current.value = ''; // so the same file can be chosen again
   };
-
   const onDrag = (e: DragEvent) => {
     if (!Array.from(e.dataTransfer.types).includes('Files')) return;
     e.preventDefault();
@@ -69,8 +122,16 @@ export function MusicPlayer() {
     setDragging(false);
     if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
   };
+  const dropProps = {
+    onDragOver: onDrag,
+    onDragEnter: onDrag,
+    onDragLeave: (e: DragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+    },
+    onDrop,
+  };
 
-  // Space plays/pauses, arrows seek and change volume. Only when focus is on the capsule itself, never inside a
+  // Space plays/pauses, arrows seek and change volume. Only while the card itself has focus, never inside a
   // button or slider (they already do the right thing with those keys).
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.target !== e.currentTarget) return;
@@ -83,214 +144,254 @@ export function MusicPlayer() {
     e.preventDefault();
   };
 
-  const pos =
-    mode === 'expanded'
-      ? 'inset-x-0 bottom-0 sm:inset-x-auto sm:left-4 sm:bottom-16'
-      : mode === 'compact'
-        ? 'left-4 right-4 bottom-16 sm:right-auto'
-        : 'left-4 bottom-16';
-  const size =
-    mode === 'expanded'
-      ? 'w-full sm:w-[320px] rounded-t-2xl sm:rounded-2xl'
-      : mode === 'compact'
-        ? 'h-12 w-auto sm:w-[260px] rounded-full'
-        : 'h-10 w-10 rounded-full';
+  const badge = <Badge open={open} onToggle={() => setOpen((o) => !o)} slot={slot} dropProps={dropProps} dragging={dragging} showNotices={!open} />;
 
   const pct = m.duration > 0 ? Math.min(100, (m.time / m.duration) * 100) : 0;
+  const cardPos: CSSProperties = wide ? { left: anchor.left, top: anchor.top, width: CARD_W } : { paddingBottom: 'env(safe-area-inset-bottom, 0px)' };
 
   return (
-    <div
-      ref={rootRef}
-      role="region"
-      aria-label="Music player"
-      tabIndex={mode === 'idle' ? -1 : 0}
-      onKeyDown={onKeyDown}
-      onDragOver={onDrag}
-      onDragEnter={onDrag}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
-      }}
-      onDrop={onDrop}
-      style={mode === 'expanded' ? { paddingBottom: 'env(safe-area-inset-bottom, 0px)' } : undefined}
-      className={`mp-root mp-in fixed z-[45] overflow-visible text-[#eee9dc] transition-[width,border-radius] duration-200 ease-out ${GLASS} ${pos} ${size} ${FOCUS} ${
-        dragging ? '!border-[#e9b872]/70 ring-1 ring-[#e9b872]/40' : ''
-      }`}
-    >
+    <>
       <input ref={fileRef} type="file" accept={ACCEPT} multiple className="hidden" onChange={onPicked} tabIndex={-1} aria-hidden="true" />
-
       {/* Announces the title when it changes, for screen readers. */}
       <div className="sr-only" role="status" aria-live="polite">
-        {track ? `Now playing: ${track.title}` : ''}
+        {track ? `Now playing: ${track.title}${track.artist ? ` by ${track.artist}` : ''}` : ''}
       </div>
 
-      {/* Short messages float just above the capsule. */}
-      <Notices error={m.error} mic={m.micNotice} />
+      {slot ? createPortal(badge, slot) : <div className="fixed left-[68px] top-[22px] z-[45]">{badge}</div>}
 
-      {mode === 'idle' && (
-        <button
-          type="button"
-          aria-label="Add music"
-          onClick={() => setOpen(true)}
-          className={`group relative h-full w-full rounded-full text-[#a49fb0] hover:text-[#e9b872] ${ICON_BTN}`}
+      {open && (
+        <div
+          ref={cardRef}
+          data-music-card
+          role="dialog"
+          aria-label="Music player"
+          tabIndex={-1}
+          onKeyDown={onKeyDown}
+          {...dropProps}
+          style={cardPos}
+          className={`mp-pop fixed z-[60] overflow-hidden text-[#eee9dc] ${GLASS} ${FOCUS} ${
+            wide ? 'rounded-2xl' : 'inset-x-0 bottom-0 w-full rounded-t-2xl'
+          } ${dragging ? '!border-[#e9b872]/70 ring-1 ring-[#e9b872]/40' : ''}`}
         >
-          <Music size={16} aria-hidden="true" />
-          <span className="pointer-events-none absolute bottom-full left-0 mb-2 whitespace-nowrap rounded-md border border-white/10 bg-[#0d0b16] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.18em] text-[#eee9dc] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-            Add music
-          </span>
-        </button>
-      )}
+          {/* the song's cover, blurred, as a faint glow behind everything */}
+          {track?.cover && <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-25 blur-2xl" style={{ backgroundImage: `url(${track.cover})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />}
 
-      {mode === 'disc' && (
-        <button type="button" aria-label={`Open music player. Now playing ${track?.title ?? ''}`} onClick={() => setOpen(true)} className={`grid h-full w-full place-items-center rounded-full ${FOCUS}`}>
-          <Disc playing={m.playing} size={26} />
-        </button>
-      )}
+          <div className="relative p-4">
+            <div className="flex items-center justify-between">
+              <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#9b8cff]">Now playing</span>
+              <button type="button" aria-label="Collapse music player" onClick={() => close()} className={`${ICON_BTN} h-8 w-8`}>
+                <ChevronDown size={16} aria-hidden="true" />
+              </button>
+            </div>
 
-      {mode === 'compact' && track && (
-        <div className="relative flex h-full items-center gap-2.5 overflow-hidden rounded-full pl-2 pr-2">
-          <button type="button" aria-label="Open music player" aria-expanded={false} onClick={() => setOpen(true)} className={`shrink-0 rounded-full ${FOCUS}`}>
-            <Disc playing={m.playing} size={32} />
-          </button>
-          <button type="button" aria-label={`Open music player. Now playing ${track.title}`} onClick={() => setOpen(true)} className={`mp-title-wrap min-w-0 flex-1 overflow-hidden rounded text-left ${FOCUS}`} onMouseEnter={measureMarquee} onFocus={measureMarquee}>
-            <span className="mp-title text-[12px] leading-4 text-[#eee9dc]">{track.title}</span>
-            <span className="block font-mono text-[10px] uppercase leading-3 tracking-[0.16em] text-[#a49fb0]">local file</span>
-          </button>
-          <PlayButton playing={m.playing} size={32} onClick={toggle} />
-          <button type="button" aria-label="Next track" onClick={next} className={`${ICON_BTN} h-8 w-8 shrink-0`}>
-            <SkipForward size={15} aria-hidden="true" />
-          </button>
-          {/* 2px progress line along the bottom edge */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-white/10" aria-hidden="true">
-            <div className="h-full bg-[#e9b872]" style={{ width: `${pct}%` }} />
+            <Notices error={m.error} mic={m.micNotice} inline />
+
+            {has && track ? (
+              <div className="mt-3 flex items-center gap-3">
+                <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#06050b]">
+                  {track.cover ? <img src={track.cover} alt="" className="mp-cover" draggable={false} /> : <div className="grid h-full w-full place-items-center"><Disc playing={m.playing} size={40} /></div>}
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-sm text-[#eee9dc]" title={track.title}>{track.title}</div>
+                  <div className="truncate font-mono text-[10px] uppercase tracking-[0.16em] text-[#a49fb0]">{track.artist || 'local file'}</div>
+                </div>
+              </div>
+            ) : null}
+
+            {/* seek */}
+            <div className="mt-4">
+              <input
+                type="range"
+                className="mp-range"
+                aria-label="Seek"
+                aria-valuetext={`${fmt(m.time)} of ${fmt(m.duration)}`}
+                min={0}
+                max={m.duration > 0 ? m.duration : 1}
+                step={0.1}
+                value={Math.min(m.time, m.duration || 1)}
+                disabled={!has}
+                onChange={(e) => seek(Number(e.target.value))}
+                style={{ '--mp-fill': `${pct}%` } as CSSProperties}
+              />
+              <div className="mt-1 flex justify-between font-mono text-[10px] tabular-nums text-[#a49fb0]">
+                <span>{fmt(m.time)}</span>
+                <span>{fmt(m.duration)}</span>
+              </div>
+            </div>
+
+            {/* transport */}
+            <div className="mt-2 flex items-center justify-between px-1">
+              <button type="button" aria-label="Shuffle" aria-pressed={m.shuffle} onClick={toggleShuffle} className={`${ICON_BTN} h-9 w-9 ${m.shuffle ? '!text-[#e9b872]' : ''}`}>
+                <Shuffle size={16} aria-hidden="true" />
+              </button>
+              <button type="button" aria-label="Previous track" onClick={prev} disabled={!has} className={`${ICON_BTN} h-9 w-9 disabled:opacity-40`}>
+                <SkipBack size={18} aria-hidden="true" />
+              </button>
+              <PlayButton playing={m.playing} size={44} disabled={!has} onClick={toggle} />
+              <button type="button" aria-label="Next track" onClick={next} disabled={!has} className={`${ICON_BTN} h-9 w-9 disabled:opacity-40`}>
+                <SkipForward size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                aria-label={m.repeat === 'one' ? 'Repeat: this track' : m.repeat === 'all' ? 'Repeat: all' : 'Repeat: off'}
+                aria-pressed={m.repeat !== 'off'}
+                onClick={cycleRepeat}
+                className={`${ICON_BTN} h-9 w-9 ${m.repeat !== 'off' ? '!text-[#e9b872]' : ''}`}
+              >
+                {m.repeat === 'one' ? <Repeat1 size={16} aria-hidden="true" /> : <Repeat size={16} aria-hidden="true" />}
+              </button>
+            </div>
+
+            {/* volume */}
+            <div className="mt-2 flex items-center gap-2">
+              <button type="button" aria-label={m.muted ? 'Unmute' : 'Mute'} aria-pressed={m.muted} onClick={toggleMute} className={`${ICON_BTN} h-8 w-8 shrink-0 ${m.muted ? '' : '!text-[#e9b872]'}`}>
+                {m.muted || m.volume === 0 ? <VolumeX size={16} aria-hidden="true" /> : m.volume < 0.45 ? <Volume1 size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
+              </button>
+              <input
+                type="range"
+                className="mp-range"
+                aria-label="Volume"
+                aria-valuetext={`${Math.round((m.muted ? 0 : m.volume) * 100)} percent`}
+                min={0}
+                max={1}
+                step={0.01}
+                value={m.muted ? 0 : m.volume}
+                onChange={(e) => setVolume(Number(e.target.value))}
+                // The fill follows what you actually hear, so a duck is a visible dip (and turns violet).
+                style={{ '--mp-fill': `${Math.round(m.shownVolume * 100)}%`, '--mp-color': m.ducking ? '#9b8cff' : '#e9b872' } as CSSProperties}
+              />
+              <span className="w-[4.2rem] shrink-0 text-right font-mono text-[10px] uppercase tracking-[0.16em] text-[#9b8cff]" aria-live="polite">
+                {m.ducking ? <span className="mp-fade">Ducking</span> : ''}
+              </span>
+            </div>
+
+            {/* playlist */}
+            {has ? (
+              <ul className="mp-scroll mt-3 max-h-[200px] overflow-y-auto" aria-label="Playlist">
+                {m.tracks.map((t, i) => {
+                  const current = i === m.index;
+                  return (
+                    <li key={t.id} className={`group flex items-center gap-1 rounded-lg ${current ? 'bg-[#e9b872]/10' : 'hover:bg-white/5'}`}>
+                      <button
+                        type="button"
+                        aria-label={`Play ${t.title}`}
+                        aria-current={current ? 'true' : undefined}
+                        onClick={() => playIndex(i)}
+                        className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left ${FOCUS}`}
+                      >
+                        <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${current ? 'bg-[#e9b872]' : 'bg-transparent'}`} aria-hidden="true" />
+                        <span className={`min-w-0 flex-1 truncate text-[12px] ${isBad(t.id) ? 'text-[#a49fb0] line-through' : current ? 'text-[#eee9dc]' : 'text-[#cfc9bb]'}`}>{t.title}</span>
+                        <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#a49fb0]">{t.duration ? fmt(t.duration) : '–:––'}</span>
+                      </button>
+                      <button type="button" aria-label={`Remove ${t.title}`} onClick={() => removeTrack(t.id)} className={`${ICON_BTN} h-7 w-7 shrink-0 hover:!text-[#ff5d4a]`}>
+                        <X size={13} aria-hidden="true" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="mt-3 rounded-xl px-2 py-4 text-center text-[12px] text-[#a49fb0]">Drop audio files here</p>
+            )}
+
+            <button
+              type="button"
+              onClick={pick}
+              className={`mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed py-2.5 font-mono text-[10px] uppercase tracking-[0.18em] transition-colors ${
+                dragging ? 'border-[#e9b872] text-[#e9b872]' : 'border-white/20 text-[#a49fb0] hover:border-[#e9b872]/60 hover:text-[#e9b872]'
+              } ${FOCUS}`}
+            >
+              <Plus size={13} aria-hidden="true" />
+              {dragging ? 'Drop to add' : 'Add files'}
+            </button>
           </div>
         </div>
       )}
+    </>
+  );
+}
 
-      {mode === 'expanded' && (
-        <div className="mp-in p-4">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#9b8cff]">Now playing</span>
-            <button type="button" aria-label="Collapse music player" aria-expanded onClick={() => setOpen(false)} className={`${ICON_BTN} h-8 w-8`}>
-              <ChevronDown size={16} aria-hidden="true" />
-            </button>
-          </div>
+/* ------------------------------------------------------------------ the badge */
 
-          {has && track ? (
-            <div className="mt-3 flex items-center gap-3">
-              <Disc playing={m.playing} size={44} />
-              <div className="min-w-0">
-                <div className="truncate text-sm text-[#eee9dc]" title={track.title}>{track.title}</div>
-                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#a49fb0]">local file</div>
-              </div>
-            </div>
-          ) : null}
+function Badge({
+  open, onToggle, slot, dropProps, dragging, showNotices,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  slot: HTMLElement | null;
+  dropProps: Record<string, unknown>;
+  dragging: boolean;
+  showNotices: boolean;
+}) {
+  const m = useMusic();
+  const orbit = useRef<SVGSVGElement>(null);
+  const has = m.tracks.length > 0;
+  const track = m.tracks[m.index];
+  const size = has ? 38 : 32;
 
-          {/* seek */}
-          <div className="mt-4">
-            <input
-              type="range"
-              className="mp-range"
-              aria-label="Seek"
-              aria-valuetext={`${fmt(m.time)} of ${fmt(m.duration)}`}
-              min={0}
-              max={m.duration > 0 ? m.duration : 1}
-              step={0.1}
-              value={Math.min(m.time, m.duration || 1)}
-              disabled={!has}
-              onChange={(e) => seek(Number(e.target.value))}
-              style={{ '--mp-fill': `${pct}%` } as CSSProperties}
-            />
-            <div className="mt-1 flex justify-between font-mono text-[10px] tabular-nums text-[#a49fb0]">
-              <span>{fmt(m.time)}</span>
-              <span>{fmt(m.duration)}</span>
-            </div>
-          </div>
+  // Distance from the badge back to the middle of the profile ring: where it grows out from.
+  const fx = slot ? slot.offsetWidth / 2 - (size / 2 - 8) : 30;
+  const fy = slot ? size / 2 - 8 - slot.offsetHeight / 2 : -30;
 
-          {/* transport */}
-          <div className="mt-2 flex items-center justify-between px-1">
-            <button type="button" aria-label="Shuffle" aria-pressed={m.shuffle} onClick={toggleShuffle} className={`${ICON_BTN} h-9 w-9 ${m.shuffle ? '!text-[#e9b872]' : ''}`}>
-              <Shuffle size={16} aria-hidden="true" />
-            </button>
-            <button type="button" aria-label="Previous track" onClick={prev} disabled={!has} className={`${ICON_BTN} h-9 w-9 disabled:opacity-40`}>
-              <SkipBack size={18} aria-hidden="true" />
-            </button>
-            <PlayButton playing={m.playing} size={44} disabled={!has} onClick={toggle} />
-            <button type="button" aria-label="Next track" onClick={next} disabled={!has} className={`${ICON_BTN} h-9 w-9 disabled:opacity-40`}>
-              <SkipForward size={18} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label={m.repeat === 'one' ? 'Repeat: this track' : m.repeat === 'all' ? 'Repeat: all' : 'Repeat: off'}
-              aria-pressed={m.repeat !== 'off'}
-              onClick={cycleRepeat}
-              className={`${ICON_BTN} h-9 w-9 ${m.repeat !== 'off' ? '!text-[#e9b872]' : ''}`}
-            >
-              {m.repeat === 'one' ? <Repeat1 size={16} aria-hidden="true" /> : <Repeat size={16} aria-hidden="true" />}
-            </button>
-          </div>
+  // Put the blue dot at exactly the same point of the 40s loop as the profile ring's gold dot.
+  useEffect(() => {
+    if (!m.playing) return;
+    const id = requestAnimationFrame(() => {
+      const mine = orbit.current?.getAnimations?.()[0];
+      const theirs = document.querySelector('[data-sigil-spin]')?.getAnimations?.()[0];
+      if (mine && theirs && theirs.currentTime != null) mine.currentTime = theirs.currentTime;
+    });
+    return () => cancelAnimationFrame(id);
+  }, [m.playing, has, slot]);
 
-          {/* volume */}
-          <div className="mt-2 flex items-center gap-2">
-            <button type="button" aria-label={m.muted ? 'Unmute' : 'Mute'} aria-pressed={m.muted} onClick={toggleMute} className={`${ICON_BTN} h-8 w-8 shrink-0 ${m.muted ? '' : '!text-[#e9b872]'}`}>
-              {m.muted || m.volume === 0 ? <VolumeX size={16} aria-hidden="true" /> : m.volume < 0.45 ? <Volume1 size={16} aria-hidden="true" /> : <Volume2 size={16} aria-hidden="true" />}
-            </button>
-            <input
-              type="range"
-              className="mp-range"
-              aria-label="Volume"
-              aria-valuetext={`${Math.round((m.muted ? 0 : m.volume) * 100)} percent`}
-              min={0}
-              max={1}
-              step={0.01}
-              value={m.muted ? 0 : m.volume}
-              onChange={(e) => setVolume(Number(e.target.value))}
-              // The fill follows what you actually hear, so a duck is a visible dip (and turns violet).
-              style={{ '--mp-fill': `${Math.round(m.shownVolume * 100)}%`, '--mp-color': m.ducking ? '#9b8cff' : '#e9b872' } as CSSProperties}
-            />
-            <span className="w-[4.2rem] shrink-0 text-right font-mono text-[10px] uppercase tracking-[0.16em] text-[#9b8cff]" aria-live="polite">
-              {m.ducking ? <span className="mp-fade">Ducking</span> : ''}
-            </span>
-          </div>
-
-          {/* playlist */}
-          {has ? (
-            <ul className="mp-scroll mt-3 max-h-[200px] overflow-y-auto" aria-label="Playlist">
-              {m.tracks.map((t, i) => {
-                const current = i === m.index;
-                return (
-                  <li key={t.id} className={`group flex items-center gap-1 rounded-lg ${current ? 'bg-[#e9b872]/10' : 'hover:bg-white/5'}`}>
-                    <button
-                      type="button"
-                      aria-label={`Play ${t.title}`}
-                      aria-current={current ? 'true' : undefined}
-                      onClick={() => playIndex(i)}
-                      className={`flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-left ${FOCUS}`}
-                    >
-                      <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${current ? 'bg-[#e9b872]' : 'bg-transparent'}`} aria-hidden="true" />
-                      <span className={`min-w-0 flex-1 truncate text-[12px] ${isBad(t.id) ? 'text-[#a49fb0] line-through' : current ? 'text-[#eee9dc]' : 'text-[#cfc9bb]'}`}>{t.title}</span>
-                      <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#a49fb0]">{t.duration ? fmt(t.duration) : '–:––'}</span>
-                    </button>
-                    <button type="button" aria-label={`Remove ${t.title}`} onClick={() => removeTrack(t.id)} className={`${ICON_BTN} h-7 w-7 shrink-0 hover:!text-[#ff5d4a]`}>
-                      <X size={13} aria-hidden="true" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          ) : (
-            <p className="mt-3 rounded-xl px-2 py-4 text-center text-[12px] text-[#a49fb0]">Drop audio files here</p>
-          )}
-
-          <button
-            type="button"
-            onClick={pick}
-            className={`mt-2 flex w-full items-center justify-center gap-1.5 rounded-xl border border-dashed py-2.5 font-mono text-[10px] uppercase tracking-[0.18em] transition-colors ${
-              dragging ? 'border-[#e9b872] text-[#e9b872]' : 'border-white/20 text-[#a49fb0] hover:border-[#e9b872]/60 hover:text-[#e9b872]'
-            } ${FOCUS}`}
+  return (
+    <div
+      key={has ? 'on' : 'off'} // a new first song replays the grow-out
+      data-music-badge
+      {...dropProps}
+      className={`mp-root pointer-events-auto flex items-end ${slot ? 'absolute -bottom-2 -left-2' : 'relative'} ${has ? 'mp-emerge' : 'mp-in'}`}
+      style={{ '--mp-fx': `${fx}px`, '--mp-fy': `${fy}px` } as CSSProperties}
+    >
+      <div className="group relative" style={{ width: size, height: size }}>
+        {/* neon-blue dot, only while music plays */}
+        {has && (
+          <svg
+            ref={orbit}
+            viewBox="0 0 100 100"
+            aria-hidden="true"
+            className="mp-orbit pointer-events-none absolute -inset-[7px] h-[calc(100%+14px)] w-[calc(100%+14px)] transition-opacity duration-500"
+            style={{ opacity: m.playing ? 1 : 0 }}
           >
-            <Plus size={13} aria-hidden="true" />
-            {dragging ? 'Drop to add' : 'Add files'}
-          </button>
+            <circle cx="50" cy="50" r="46" fill="none" stroke={BLUE} strokeOpacity="0.28" strokeWidth="1.2" strokeDasharray="2 5" />
+            <circle cx="50" cy="4" r="5.5" fill={BLUE} className="mp-blue" />
+          </svg>
+        )}
+
+        <button
+          type="button"
+          aria-label={has ? `Music player. Now playing ${track?.title ?? ''}` : 'Add music'}
+          aria-expanded={open}
+          aria-haspopup="dialog"
+          onClick={onToggle}
+          className={`relative grid h-full w-full place-items-center overflow-hidden rounded-full border transition-colors ${FOCUS} ${
+            dragging ? 'border-[#e9b872]' : has ? 'border-white/20' : 'border-white/10 bg-[#0d0b16]/75 text-[#a49fb0] backdrop-blur-xl hover:text-[#e9b872]'
+          }`}
+        >
+          {has && track ? <Disc playing={m.playing} size={size} cover={track.cover} /> : <Music size={15} aria-hidden="true" />}
+        </button>
+
+        {!open && (
+          <span className="pointer-events-none absolute left-0 top-full z-10 mt-2 max-w-[14rem] truncate whitespace-nowrap rounded-md border border-white/10 bg-[#0d0b16] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#eee9dc] opacity-0 transition-opacity group-hover:opacity-100">
+            {has && track ? `${track.title}${track.artist ? ` · ${track.artist}` : ''}` : 'Add music'}
+          </span>
+        )}
+      </div>
+
+      {has && <div className="-ml-2 mb-0 self-end"><PlayButton playing={m.playing} size={22} onClick={toggle} /></div>}
+
+      {showNotices && (m.error || m.micNotice) && (
+        <div className="absolute left-0 top-full mt-2">
+          <Notices error={m.error} mic={m.micNotice} />
         </div>
       )}
     </div>
@@ -299,11 +400,16 @@ export function MusicPlayer() {
 
 /* ------------------------------------------------------------------ pieces */
 
-function Disc({ playing, size }: { playing: boolean; size: number }) {
-  return <span className="mp-disc relative block shrink-0 rounded-full" data-playing={playing} style={{ width: size, height: size }} aria-hidden="true" />;
+function Disc({ playing, size, cover }: { playing: boolean; size: number; cover?: string }) {
+  return (
+    <span className="mp-disc relative block shrink-0 overflow-hidden rounded-full" data-playing={playing} style={{ width: size, height: size }} aria-hidden="true">
+      {cover ? <img src={cover} alt="" className="mp-cover" draggable={false} /> : null}
+    </span>
+  );
 }
 
 function PlayButton({ playing, size, onClick, disabled }: { playing: boolean; size: number; onClick: () => void; disabled?: boolean }) {
+  const icon = size > 36 ? 20 : size > 26 ? 15 : 11;
   return (
     <button
       type="button"
@@ -311,21 +417,21 @@ function PlayButton({ playing, size, onClick, disabled }: { playing: boolean; si
       onClick={onClick}
       disabled={disabled}
       style={{ width: size, height: size }}
-      className={`grid shrink-0 place-items-center rounded-full bg-[#e9b872] text-[#06050b] transition hover:brightness-110 active:scale-95 disabled:opacity-40 ${FOCUS}`}
+      className={`grid shrink-0 place-items-center rounded-full bg-[#e9b872] text-[#06050b] shadow-md shadow-black/40 transition hover:brightness-110 active:scale-95 disabled:opacity-40 ${FOCUS}`}
     >
-      {playing ? <Pause size={size > 36 ? 20 : 15} fill="currentColor" aria-hidden="true" /> : <Play size={size > 36 ? 20 : 15} fill="currentColor" className="ml-0.5" aria-hidden="true" />}
+      {playing ? <Pause size={icon} fill="currentColor" aria-hidden="true" /> : <Play size={icon} fill="currentColor" className="ml-px" aria-hidden="true" />}
     </button>
   );
 }
 
-function Notices({ error, mic }: { error: string | null; mic: boolean }) {
+function Notices({ error, mic, inline }: { error: string | null; mic: boolean; inline?: boolean }) {
   if (!error && !mic) return null;
   return (
-    <div className="pointer-events-none absolute bottom-full left-0 mb-2 flex max-w-[min(20rem,calc(100vw-2rem))] flex-col items-start gap-1.5">
+    <div className={`${inline ? 'mt-2' : 'pointer-events-none'} flex w-max max-w-[min(18rem,calc(100vw-2rem))] flex-col items-start gap-1.5`}>
       {mic && (
         <div role="status" className="mp-fade pointer-events-auto flex items-center gap-2 rounded-lg border border-[#e9b872]/40 bg-[#0d0b16]/95 px-2.5 py-1.5 text-[11px] text-[#e9b872]">
           <span>Mic is on: music may be heard by others.</span>
-          <button type="button" aria-label="Dismiss notice" onClick={dismissMicNotice} className={`grid h-4 w-4 place-items-center rounded-full text-[#e9b872]/70 hover:text-[#e9b872] ${FOCUS}`}>
+          <button type="button" aria-label="Dismiss notice" onClick={dismissMicNotice} className={`grid h-4 w-4 shrink-0 place-items-center rounded-full text-[#e9b872]/70 hover:text-[#e9b872] ${FOCUS}`}>
             <X size={11} aria-hidden="true" />
           </button>
         </div>
@@ -337,14 +443,4 @@ function Notices({ error, mic }: { error: string | null; mic: boolean }) {
       )}
     </div>
   );
-}
-
-/** Long titles slide on hover, but only if they are actually cut off. */
-function measureMarquee(e: { currentTarget: HTMLElement }) {
-  const wrap = e.currentTarget;
-  const span = wrap.querySelector<HTMLElement>('.mp-title');
-  if (!span) return;
-  const over = span.scrollWidth - wrap.clientWidth;
-  span.dataset.over = over > 1 ? 'true' : 'false';
-  span.style.setProperty('--mp-shift', `${Math.max(0, over)}px`);
 }
