@@ -18,6 +18,7 @@ import { SlugToggles, useDockedToggles } from '../mascot';
 import { RoomPortals } from '../components/RoomPortals';
 import { FriendsPanel } from '../social/FriendsPanel';
 import { Ambient, sfx } from '../sound';
+import { MusicSlot } from '../music/musicSlot';
 
 /* -------------------------------------------------------------------------- */
 /*  Props                                                                     */
@@ -338,13 +339,17 @@ export default function Home({
           {/* Identity */}
           <motion.header {...rise(0)} className="flex flex-wrap items-start justify-between gap-6">
             <div className="flex items-start gap-5">
-              {avatarSrc ? (
-                <Sigil size={80}>
-                  <Avatar name={displayName} src={avatarSrc} size={58} />
-                </Sigil>
-              ) : (
-                <Sigil />
-              )}
+              {/* The music badge grows out of this ring (see music/MusicPlayer.tsx) */}
+              <div className="relative shrink-0">
+                {avatarSrc ? (
+                  <Sigil size={80}>
+                    <Avatar name={displayName} src={avatarSrc} size={58} />
+                  </Sigil>
+                ) : (
+                  <Sigil />
+                )}
+                <MusicSlot />
+              </div>
               <div>
                 <p className="text-xs text-[#a49fb0]">
                   {rank.title} · {charted} of {MISSIONS.length} missions charted
