@@ -1,0 +1,80 @@
+/* Music player: the disc, the sliders and the little entrance. Colours match the Chain Lab (gold #e9b872, violet #9b8cff). */
+
+.mp-disc {
+  background: conic-gradient(from 210deg, #e9b872, #9b8cff 55%, #e9b872);
+  animation: mp-spin 20s linear infinite;
+  animation-play-state: paused;
+}
+.mp-disc[data-playing='true'] { animation-play-state: running; }
+.mp-disc::after { /* the spindle hole */
+  content: '';
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: #0d0b16;
+}
+@keyframes mp-spin { to { transform: rotate(360deg); } }
+
+.mp-in { animation: mp-rise 0.28s ease-out both; }
+@keyframes mp-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+.mp-fade { animation: mp-fade 0.2s ease-out both; }
+@keyframes mp-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Long titles slide only while hovered or focused. --mp-shift is set from the measured overflow. */
+.mp-title { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-title-wrap:hover .mp-title[data-over='true'],
+.mp-title-wrap:focus-within .mp-title[data-over='true'] {
+  display: inline-block;
+  overflow: visible;
+  text-overflow: clip;
+  animation: mp-marquee 7s linear infinite alternate;
+}
+@keyframes mp-marquee {
+  0%, 12% { transform: translateX(0); }
+  88%, 100% { transform: translateX(calc(var(--mp-shift, 0px) * -1)); }
+}
+
+/* Range sliders: a thin track, filled up to --mp-fill, with a small round thumb that only shows on hover/focus. */
+.mp-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 14px;
+  width: 100%;
+  background: transparent;
+  cursor: pointer;
+  margin: 0;
+}
+.mp-range::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--mp-color, #e9b872) var(--mp-fill, 0%), rgba(255, 255, 255, 0.14) var(--mp-fill, 0%));
+}
+.mp-range::-moz-range-track { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.14); }
+.mp-range::-moz-range-progress { height: 3px; border-radius: 2px; background: var(--mp-color, #e9b872); }
+.mp-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -4px;
+  border-radius: 50%;
+  border: 0;
+  background: #eee9dc;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.mp-range::-moz-range-thumb { width: 11px; height: 11px; border: 0; border-radius: 50%; background: #eee9dc; opacity: 0; transition: opacity 0.15s; }
+.mp-range:hover::-webkit-slider-thumb, .mp-range:focus-visible::-webkit-slider-thumb { opacity: 1; }
+.mp-range:hover::-moz-range-thumb, .mp-range:focus-visible::-moz-range-thumb { opacity: 1; }
+.mp-range:focus-visible { outline: 2px solid #e9b872; outline-offset: 3px; border-radius: 4px; }
+
+.mp-scroll { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mp-disc, .mp-in, .mp-fade, .mp-title[data-over='true'] { animation: none !important; }
+  .mp-root { transition: none !important; }
+}
