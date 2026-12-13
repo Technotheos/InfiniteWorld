@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ClientMsgType, RtcSignal, StateView } from "../types";
+import { setVoiceActivity } from "../../music/musicStore";
 
 // Voice and camera for a room, peer to peer.
 //
@@ -585,6 +586,13 @@ export function useVoice({ state, send, onRtc, ice }: Opts): VoiceApi {
     camTrack.current?.stop();
     void ctx.current?.close().catch(() => undefined);
   }, []);
+
+  // Tell the music player who is talking, so it can duck while someone else speaks and warn once when your mic is live.
+  useEffect(() => {
+    const others = Object.entries(speaking).some(([name, on]) => on && name !== meRef.current);
+    setVoiceActivity({ mic, others });
+  }, [mic, speaking]);
+  useEffect(() => () => setVoiceActivity({ mic: false, others: false }), []); // leaving the room releases the duck
 
   return {
     supported, canSend, joined, mic, cam, busy, error, audioBlocked, join, leave, toggleMic, toggleCam, flipCamera,
