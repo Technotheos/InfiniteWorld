@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { readTags } from './id3';
 
 /**
  * The music player's brain. One <audio> element for the whole app, so the music keeps playing while you move
@@ -13,6 +14,9 @@ export type Repeat = 'off' | 'all' | 'one';
 export interface Track {
   id: string;
   title: string;
+  artist: string;
+  /** Album art read from the file's own tags (MP3 / ID3), as a local blob URL. Empty when the file has none. */
+  cover: string;
   url: string;
   /** Seconds, 0 until the browser has read the file's header. */
   duration: number;
@@ -239,12 +243,30 @@ export function addFiles(files: Iterable<File>) {
   const added: Track[] = accepted.map((f) => ({
     id: `t${nextId++}`,
     title: f.name.replace(AUDIO_EXT, '').replace(/[_]+/g, ' ').trim() || f.name,
+    artist: '',
+    cover: '',
     url: URL.createObjectURL(f),
     duration: 0,
   }));
   const wasEmpty = state.tracks.length === 0;
   set({ tracks: [...state.tracks, ...added] });
   if (wasEmpty) loadIndex(0, true);
+  // Read each file's real title, artist and cover art from its tags, in the background.
+  accepted.forEach((f, n) => {
+    const id = added[n]!.id;
+    void readTags(f).then((tags) => {
+      const cover = tags.cover ? URL.createObjectURL(tags.cover) : '';
+      if (!state.tracks.some((x) => x.id === id)) {
+        if (cover) URL.revokeObjectURL(cover); // removed while we were reading
+        return;
+      }
+      set({
+        tracks: state.tracks.map((x) =>
+          x.id === id ? { ...x, title: tags.title || x.title, artist: tags.artist || '', cover } : x,
+        ),
+      });
+    });
+  });
   // Read each file's length in the background, so the playlist can show durations.
   for (const t of added) {
     const probe = new Audio();
@@ -267,6 +289,7 @@ export function removeTrack(id: string) {
   const t = state.tracks[i]!;
   const tracks = state.tracks.filter((x) => x.id !== id);
   URL.revokeObjectURL(t.url);
+  if (t.cover) URL.revokeObjectURL(t.cover);
   bad.delete(id);
   if (i === state.index) {
     const wasPlaying = state.playing;
