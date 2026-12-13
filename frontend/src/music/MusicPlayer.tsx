@@ -373,11 +373,12 @@ function Badge({
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={onToggle}
-          className={`relative grid h-full w-full place-items-center overflow-hidden rounded-full border transition-colors ${FOCUS} ${
-            dragging ? 'border-[#e9b872]' : has ? 'border-white/20' : 'border-white/10 bg-[#0d0b16]/75 text-[#a49fb0] backdrop-blur-xl hover:text-[#e9b872]'
+          style={{ boxShadow: m.playing ? `0 0 10px rgba(62,166,255,0.55), inset 0 0 6px rgba(62,166,255,0.25)` : has ? `0 0 6px rgba(62,166,255,0.3)` : `0 0 8px rgba(62,166,255,0.35)` }}
+          className={`relative grid h-full w-full place-items-center overflow-hidden rounded-full border transition-[box-shadow,border-color,color] duration-300 ${FOCUS} ${
+            dragging ? 'border-[#e9b872]' : has ? 'border-[#3ea6ff]/70' : 'border-[#3ea6ff]/50 bg-[#0d0b16]/75 text-[#3ea6ff] backdrop-blur-xl hover:border-[#3ea6ff] hover:text-[#8fd0ff]'
           }`}
         >
-          {has && track ? <Disc playing={m.playing} size={size} cover={track.cover} /> : <Music size={15} aria-hidden="true" />}
+          {has && track ? <Disc playing={m.playing} size={size} cover={track.cover} /> : <Music size={15} aria-hidden="true" style={{ filter: 'drop-shadow(0 0 4px #3ea6ff)' }} />}
         </button>
 
         {!open && (
