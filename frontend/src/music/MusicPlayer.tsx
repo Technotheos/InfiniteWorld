@@ -10,7 +10,7 @@ import {
 } from './musicStore';
 import { useMusicSlot } from './musicSlot';
 import './music.css';
-
+ 
 /**
  * The music player, in two parts that share one store (musicStore.ts):
  *
@@ -22,19 +22,19 @@ import './music.css';
  *
  * It is mounted once in App, so the music keeps playing across pages.
  */
-
+ 
 const GLASS = 'bg-[#0d0b16]/80 backdrop-blur-xl border border-white/10 shadow-2xl shadow-black/40';
 const ICON_BTN = `grid place-items-center rounded-full text-[#a49fb0] transition-colors hover:text-[#eee9dc] ${FOCUS}`;
 const ACCEPT = 'audio/*,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac,.weba';
 const BLUE = '#3ea6ff';
 const CARD_W = 320;
-
+ 
 const fmt = (s: number) => {
   if (!Number.isFinite(s) || s < 0) return '–:––';
   const m = Math.floor(s / 60);
   return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 };
-
+ 
 function useWide() {
   const [wide, setWide] = useState(() => window.matchMedia('(min-width: 640px)').matches);
   useEffect(() => {
@@ -45,7 +45,7 @@ function useWide() {
   }, []);
   return wide;
 }
-
+ 
 /** Where the card should open: just under the profile ring (kept up to date while open), or a default corner. */
 function useAnchor(slot: HTMLElement | null, active: boolean) {
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: 68, top: 76 });
@@ -67,7 +67,7 @@ function useAnchor(slot: HTMLElement | null, active: boolean) {
   }, [active, measure]);
   return pos;
 }
-
+ 
 export function MusicPlayer() {
   const m = useMusic();
   const slot = useMusicSlot();
@@ -77,15 +77,15 @@ export function MusicPlayer() {
   const fileRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const anchor = useAnchor(slot, open && wide);
-
+ 
   const has = m.tracks.length > 0;
   const track: Track | undefined = m.tracks[m.index];
-
+ 
   const close = useCallback((refocus = true) => {
     setOpen(false);
     if (refocus) document.querySelector<HTMLElement>('[data-music-badge] button')?.focus();
   }, []);
-
+ 
   // Open: move focus into the card so Space and the arrows work at once. Escape or a click elsewhere closes it.
   useEffect(() => {
     if (!open) return;
@@ -105,7 +105,7 @@ export function MusicPlayer() {
       window.removeEventListener('pointerdown', onDown);
     };
   }, [open, close]);
-
+ 
   const pick = () => fileRef.current?.click();
   const onPicked = () => {
     const f = fileRef.current?.files;
@@ -130,7 +130,7 @@ export function MusicPlayer() {
     },
     onDrop,
   };
-
+ 
   // Space plays/pauses, arrows seek and change volume. Only while the card itself has focus, never inside a
   // button or slider (they already do the right thing with those keys).
   const onKeyDown = (e: KeyboardEvent) => {
@@ -143,12 +143,12 @@ export function MusicPlayer() {
     else return;
     e.preventDefault();
   };
-
+ 
   const badge = <Badge open={open} onToggle={() => setOpen((o) => !o)} slot={slot} dropProps={dropProps} dragging={dragging} showNotices={!open} />;
-
+ 
   const pct = m.duration > 0 ? Math.min(100, (m.time / m.duration) * 100) : 0;
   const cardPos: CSSProperties = wide ? { left: anchor.left, top: anchor.top, width: CARD_W } : { paddingBottom: 'env(safe-area-inset-bottom, 0px)' };
-
+ 
   return (
     <>
       <input ref={fileRef} type="file" accept={ACCEPT} multiple className="hidden" onChange={onPicked} tabIndex={-1} aria-hidden="true" />
@@ -156,9 +156,9 @@ export function MusicPlayer() {
       <div className="sr-only" role="status" aria-live="polite">
         {track ? `Now playing: ${track.title}${track.artist ? ` by ${track.artist}` : ''}` : ''}
       </div>
-
+ 
       {slot ? createPortal(badge, slot) : <div className="fixed left-[68px] top-[22px] z-[45]">{badge}</div>}
-
+ 
       {open && (
         <div
           ref={cardRef}
@@ -175,7 +175,7 @@ export function MusicPlayer() {
         >
           {/* the song's cover, blurred, as a faint glow behind everything */}
           {track?.cover && <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-25 blur-2xl" style={{ backgroundImage: `url(${track.cover})`, backgroundSize: 'cover', backgroundPosition: 'center' }} />}
-
+ 
           <div className="relative p-4">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#9b8cff]">Now playing</span>
@@ -183,9 +183,9 @@ export function MusicPlayer() {
                 <ChevronDown size={16} aria-hidden="true" />
               </button>
             </div>
-
+ 
             <Notices error={m.error} mic={m.micNotice} inline />
-
+ 
             {has && track ? (
               <div className="mt-3 flex items-center gap-3">
                 <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-white/10 bg-[#06050b]">
@@ -197,7 +197,7 @@ export function MusicPlayer() {
                 </div>
               </div>
             ) : null}
-
+ 
             {/* seek */}
             <div className="mt-4">
               <input
@@ -218,7 +218,7 @@ export function MusicPlayer() {
                 <span>{fmt(m.duration)}</span>
               </div>
             </div>
-
+ 
             {/* transport */}
             <div className="mt-2 flex items-center justify-between px-1">
               <button type="button" aria-label="Shuffle" aria-pressed={m.shuffle} onClick={toggleShuffle} className={`${ICON_BTN} h-9 w-9 ${m.shuffle ? '!text-[#e9b872]' : ''}`}>
@@ -241,7 +241,7 @@ export function MusicPlayer() {
                 {m.repeat === 'one' ? <Repeat1 size={16} aria-hidden="true" /> : <Repeat size={16} aria-hidden="true" />}
               </button>
             </div>
-
+ 
             {/* volume */}
             <div className="mt-2 flex items-center gap-2">
               <button type="button" aria-label={m.muted ? 'Unmute' : 'Mute'} aria-pressed={m.muted} onClick={toggleMute} className={`${ICON_BTN} h-8 w-8 shrink-0 ${m.muted ? '' : '!text-[#e9b872]'}`}>
@@ -264,7 +264,7 @@ export function MusicPlayer() {
                 {m.ducking ? <span className="mp-fade">Ducking</span> : ''}
               </span>
             </div>
-
+ 
             {/* playlist */}
             {has ? (
               <ul className="mp-scroll mt-3 max-h-[200px] overflow-y-auto" aria-label="Playlist">
@@ -293,7 +293,7 @@ export function MusicPlayer() {
             ) : (
               <p className="mt-3 rounded-xl px-2 py-4 text-center text-[12px] text-[#a49fb0]">Drop audio files here</p>
             )}
-
+ 
             <button
               type="button"
               onClick={pick}
@@ -310,9 +310,9 @@ export function MusicPlayer() {
     </>
   );
 }
-
+ 
 /* ------------------------------------------------------------------ the badge */
-
+ 
 function Badge({
   open, onToggle, slot, dropProps, dragging, showNotices,
 }: {
@@ -328,11 +328,11 @@ function Badge({
   const has = m.tracks.length > 0;
   const track = m.tracks[m.index];
   const size = has ? 38 : 32;
-
+ 
   // Distance from the badge back to the middle of the profile ring: where it grows out from.
   const fx = slot ? slot.offsetWidth / 2 - (size / 2 - 8) : 30;
   const fy = slot ? size / 2 - 8 - slot.offsetHeight / 2 : -30;
-
+ 
   // Put the blue dot at exactly the same point of the 40s loop as the profile ring's gold dot.
   useEffect(() => {
     if (!m.playing) return;
@@ -343,7 +343,7 @@ function Badge({
     });
     return () => cancelAnimationFrame(id);
   }, [m.playing, has, slot]);
-
+ 
   return (
     <div
       key={has ? 'on' : 'off'} // a new first song replays the grow-out
@@ -366,30 +366,30 @@ function Badge({
             <circle cx="50" cy="4" r="5.5" fill={BLUE} className="mp-blue" />
           </svg>
         )}
-
+ 
         <button
           type="button"
           aria-label={has ? `Music player. Now playing ${track?.title ?? ''}` : 'Add music'}
           aria-expanded={open}
           aria-haspopup="dialog"
           onClick={onToggle}
-          style={{ boxShadow: m.playing ? `0 0 10px rgba(62,166,255,0.55), inset 0 0 6px rgba(62,166,255,0.25)` : has ? `0 0 6px rgba(62,166,255,0.3)` : `0 0 8px rgba(62,166,255,0.35)` }}
-          className={`relative grid h-full w-full place-items-center overflow-hidden rounded-full border transition-[box-shadow,border-color,color] duration-300 ${FOCUS} ${
-            dragging ? 'border-[#e9b872]' : has ? 'border-[#3ea6ff]/70' : 'border-[#3ea6ff]/50 bg-[#0d0b16]/75 text-[#3ea6ff] backdrop-blur-xl hover:border-[#3ea6ff] hover:text-[#8fd0ff]'
+          style={{ boxShadow: '0 4px 14px rgba(0,0,0,0.55)' }}
+          className={`relative grid h-full w-full place-items-center overflow-hidden rounded-full border bg-[#0d0b16] transition-[border-color,color] duration-300 ${FOCUS} ${
+            dragging ? 'border-[#e9b872]' : has ? 'border-white/15' : 'border-white/15 text-[#3ea6ff] hover:border-white/30 hover:text-[#8fd0ff]'
           }`}
         >
           {has && track ? <Disc playing={m.playing} size={size} cover={track.cover} /> : <Music size={15} aria-hidden="true" style={{ filter: 'drop-shadow(0 0 4px #3ea6ff)' }} />}
         </button>
-
+ 
         {!open && (
           <span className="pointer-events-none absolute left-0 top-full z-10 mt-2 max-w-[14rem] truncate whitespace-nowrap rounded-md border border-white/10 bg-[#0d0b16] px-2 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-[#eee9dc] opacity-0 transition-opacity group-hover:opacity-100">
             {has && track ? `${track.title}${track.artist ? ` · ${track.artist}` : ''}` : 'Add music'}
           </span>
         )}
       </div>
-
+ 
       {has && <div className="-ml-2 mb-0 self-end"><PlayButton playing={m.playing} size={22} onClick={toggle} /></div>}
-
+ 
       {showNotices && (m.error || m.micNotice) && (
         <div className="absolute left-0 top-full mt-2">
           <Notices error={m.error} mic={m.micNotice} />
@@ -398,9 +398,9 @@ function Badge({
     </div>
   );
 }
-
+ 
 /* ------------------------------------------------------------------ pieces */
-
+ 
 function Disc({ playing, size, cover }: { playing: boolean; size: number; cover?: string }) {
   return (
     <span className="mp-disc relative block shrink-0 overflow-hidden rounded-full" data-playing={playing} style={{ width: size, height: size }} aria-hidden="true">
@@ -408,7 +408,7 @@ function Disc({ playing, size, cover }: { playing: boolean; size: number; cover?
     </span>
   );
 }
-
+ 
 function PlayButton({ playing, size, onClick, disabled }: { playing: boolean; size: number; onClick: () => void; disabled?: boolean }) {
   const icon = size > 36 ? 20 : size > 26 ? 15 : 11;
   return (
@@ -424,7 +424,7 @@ function PlayButton({ playing, size, onClick, disabled }: { playing: boolean; si
     </button>
   );
 }
-
+ 
 function Notices({ error, mic, inline }: { error: string | null; mic: boolean; inline?: boolean }) {
   if (!error && !mic) return null;
   return (
@@ -445,3 +445,4 @@ function Notices({ error, mic, inline }: { error: string | null; mic: boolean; i
     </div>
   );
 }
+ 
