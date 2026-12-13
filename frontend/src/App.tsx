@@ -22,6 +22,7 @@ import { Logo } from './components/Logo';
 import { AuthExpiredError, avatarUrl, getMe } from './components/profileApi';
 import { SocialProvider, useSocial } from './social/SocialContext';
 import { Ambient } from './sound';
+import { MusicPlayer } from './music/MusicPlayer';
 import { clearSession, getSession, logoutRemote, refreshSession, setSession, subscribe, type Session } from './session';
 import { RouterProvider, useRouter, paths, isPublicRoute, rememberIntent, takeIntent, clearIntent, readNextParam, type ChatRoom as ChatRoomId } from './router';
 
@@ -188,6 +189,8 @@ function AppInner() {
 
   // 2. Signed in: the route decides what is on screen. Leaving a route unmounts its page, and every page
   //    that owns a socket (game, studio, chat, desk line) closes it in its own cleanup.
+  //    The music player sits beside the page, not inside it, so the music keeps playing as you move around.
+  const renderPage = () => {
   switch (route.name) {
     case 'login':
     case 'signup':
@@ -329,4 +332,12 @@ function AppInner() {
     default:
       return <NotFound onHome={() => navigate(paths.home())} />;
   }
+  };
+
+  return (
+    <>
+      {renderPage()}
+      <MusicPlayer />
+    </>
+  );
 }
