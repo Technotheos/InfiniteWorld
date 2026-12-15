@@ -9,7 +9,9 @@ An INFINITE WORLD of Creativity, Activity, Intellectuality, and Fun.
 
 ## Why this exists
 
-Regular Social Media Apps are very draining most of the time with no purpose or goals that unite or drive us, we are literally wasting most of our time scrolling reels, watching other people fake lives, comparing ourselves, and just get depressed after all, with no return of our invested time, even making or maintaing relationships in social media apps isn't appealing at all, simply because the way the apps work is corrupted or not efficient or intended to make us better socially, financially, mentally, or in terms of skills. Infinite World is simple guide people to become better while enjoying their time and socializing with other like-minded people.
+Most social media is built to keep us scrolling, not to improve our lives. We spend hours comparing ourselves to other people's fake lives and get nothing back for that time, and even the relationships we build there rarely help us grow socially, mentally, financially, or in skills.
+
+Infinite World is the opposite: a place to learn real skills, build things, play, and connect with like-minded people, so that time spent here leaves you better off.
 
 ![Labs](docs/Screenshots/Labs.png)
 
