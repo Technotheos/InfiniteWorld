@@ -11,6 +11,10 @@ An INFINITE WORLD of Creativity, Activity, Intellectuality, and Fun.
 
 Regular Social Media Apps are very draining most of the time with no purpose or goals that unite or drive us, we are literally wasting most of our time scrolling reels, watching other people fake lives, comparing ourselves, and just get depressed after all, with no return of our invested time, even making or maintaing relationships in social media apps isn't appealing at all, simply because the way the apps work is corrupted or not efficient or intended to make us better socially, financially, mentally, or in terms of skills. Infinite World is simple guide people to become better while enjoying their time and socializing with other like-minded people.
 
+![Labs](docs/Screenshots/Labs.png)
+
+![Rooms](docs/Screenshots/Rooms.png)
+
 ## What's inside
 
 | Area | What it is | Docs |
@@ -21,6 +25,7 @@ Regular Social Media Apps are very draining most of the time with no purpose or 
 | **Starship Studio** | A shared beat grid, piano roll, voice booth, takes, export and a listening lounge | [docs/STUDIO.md](docs/STUDIO.md) · [manual](docs/STUDIO_MANUAL.md) |
 | **Labs** | Deep AI Lab, Trace Lab (digital forensics), Chain Security Lab | [docs/LABS.md](docs/LABS.md) |
 | **Mascots** | Three slugs (Embo, Jolt and Sprig) that live at the bottom of the screen | [below](#mascots) |
+
 
 ## Quick start
 
