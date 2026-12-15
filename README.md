@@ -2,7 +2,7 @@
 
 An INFINITE WORLD of Creativity, Activity, Intellectuality, and Fun.
 
-(docs/Screenshots/Homepage.png)
+![Home](docs/Screenshots/Homepage.png)
 
 > **Status: early development.** Not production ready. Read [Known limitations](#known-limitations) and
 > [SECURITY.md](SECURITY.md) before exposing it to anyone.
