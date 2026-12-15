@@ -2,6 +2,8 @@
 
 An INFINITE WORLD of Creativity, Activity, Intellectuality, and Fun.
 
+---
+
 ![Home](docs/Screenshots/Homepage.png)
 
 > **Status: early development.** Not production ready. Read [Known limitations](#known-limitations) and
@@ -13,11 +15,15 @@ Most social media is built to keep us scrolling, not to improve our lives. We sp
 
 Infinite World is the opposite: a place to learn real skills, build things, play, and connect with like-minded people, so that time spent here leaves you better off.
 
+---
+
 ![Labs](docs/Screenshots/Labs.png)
 
 ---
 
 ![Rooms](docs/Screenshots/Rooms.png)
+
+---
 
 ## What's inside
 
@@ -30,6 +36,25 @@ Infinite World is the opposite: a place to learn real skills, build things, play
 | **Labs** | Deep AI Lab, Trace Lab (digital forensics), Chain Security Lab | [docs/LABS.md](docs/LABS.md) |
 | **Mascots** | Three slugs (Embo, Jolt and Sprig) that live at the bottom of the screen | [below](#mascots) |
 
+---
+
+![User Card](docs/Screenshots/usercard.png)
+
+---
+
+![Frined's Card](docs/Screenshots/Friendscard.png)
+
+---
+
+![Deep Learning Lab](docs/Screenshots/DeepLearning.png)
+
+---
+
+![Starship Studio](docs/Screenshots/Studiobeat.png)
+
+---
+
+![Starship Studio](docs/Screenshots/Studiopiano.png)
 
 ## Quick start
 
