@@ -9,6 +9,7 @@ import { ChainSecurityLab } from './game/chain-lab';
 import { useEngineStatus } from './hooks/useEngineStatus';
 import { AILab } from './ai-lab';
 import { TraceLab } from './trace-lab';
+import { TeardownBay } from './teardown-lab';
 import { CASES } from './trace-lab/cases';
 import { StudioLab } from './studio/StudioLab';
 import Settings from './pages/Settings';
@@ -204,6 +205,7 @@ function AppInner() {
           onOpenLab={() => navigate(paths.labChain())}
           onOpenAILab={() => navigate(paths.labAi())}
           onOpenTrace={() => navigate(paths.labTrace())}
+          onOpenTeardown={() => navigate(paths.labTeardown())}
           onOpenStudio={(code) => navigate(paths.studio(code))}
           onPlayMap={(mapId, isPrivate) => (isPrivate ? createRoom(token, mapId, true) : quickPlay(token, mapId))}
           onJoinCode={(code) => navigate(paths.game(code))}
@@ -282,6 +284,14 @@ function AppInner() {
         <>
           <Ambient scene="ai-lab" />
           <AILab username={username} onLeave={() => back(paths.home())} onDiscuss={() => navigate(paths.chat('ai-deep-dive'))} />
+        </>
+      );
+
+    case 'lab-teardown':
+      return (
+        <>
+          <Ambient scene="teardown-lab" />
+          <TeardownBay username={username} onLeave={() => back(paths.home())} />
         </>
       );
 
