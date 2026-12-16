@@ -1,5 +1,9 @@
 # Security
 
+How InfiniteWorld secures accounts, sessions, WebSockets and uploads, how to configure it, and what is **not**
+covered yet. This is one document: the original authentication notes and the later sessions, IAM and hardening work
+have been merged, so every section describes the current behaviour.
+
 Relevant files: `auth.go`, `sessions.go`, `iam.go`, `admin.go`, `audit.go`, `netsec.go`, `safefetch.go`, `textsafe.go`,
 `store_iam.go`, `ws.go`, `chat.go`, `store_chat.go`, `links.go`, `share.go`, `main.go`, `db/migrations/000003_*`, `frontend/src/session.ts`, `frontend/vite.config.ts`,
 `frontend/scripts/security-check.mjs`. Studio uploads are covered in [docs/STUDIO.md](docs/STUDIO.md#upload-and-content-security).
@@ -364,7 +368,7 @@ since):
 
 Every page has a stable URL (`frontend/src/router/routes.ts` is the one table):
 `/r/:code`, `/studio/:code`, `/u/:username`, `/lab/trace/:case`, `/invite/:token`, plus `/`, `/lab/chain`,
-`/lab/ai`, `/lab/trace`, `/chat/:room`, `/settings`, `/admin`.
+`/lab/ai`, `/lab/teardown`, `/lab/trace`, `/chat/:room`, `/settings`, `/admin`.
 
 | Rule | Where it is enforced |
 | --- | --- |
