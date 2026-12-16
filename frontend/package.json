@@ -12,8 +12,9 @@
     "test:router": "node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/router-test.mjs",
     "test:chain": "node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/chain-lab-test.mjs",
     "test:onboarding": "node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/onboarding-test.mjs",
-    "check": "npm run test:theory && npm run test:studio && npm run test:router && npm run test:onboarding && npm run test:chain",
-    "manual": "node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/make-manual.mjs"
+    "check": "npm run test:theory && npm run test:studio && npm run test:router && npm run test:onboarding && npm run test:chain && npm run test:teardown",
+    "manual": "node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/make-manual.mjs",
+    "test:teardown": "node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/teardown-lab-test.mjs"
   },
   "dependencies": {
     "framer-motion": "^11.0.0",
