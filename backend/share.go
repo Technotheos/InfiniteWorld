@@ -115,6 +115,8 @@ func ogFor(ctx context.Context, p string) ogPage {
 		return ogGeneric
 	case p == "/lab/chain":
 		return ogPage{Title: "Chain Security Lab · Infinite World", Desc: "Hands-on missions in web and chain security.", Path: p}
+	case p == "/lab/teardown":
+		return ogPage{Title: "The Teardown Bay · Infinite World", Desc: "Reverse engineering. Take a sealed program apart, build a model of how it works, and prove it.", Path: p}
 	case p == "/lab/ai":
 		return ogPage{Title: "AI Lab · Infinite World", Desc: "See how a neural network learns, step by step.", Path: p}
 	case p == "/studio":
