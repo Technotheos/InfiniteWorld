@@ -13,6 +13,7 @@
  *   /u/:username           a profile
  *   /lab/chain             Chain Security Lab
  *   /lab/ai                AI Lab
+ *   /lab/teardown          The Teardown Bay (reverse engineering lab)
  *   /lab/trace             Trace Lab (case map)
  *   /lab/trace/:case       one Trace Lab case
  *   /chat/:room            the live chat that goes with a lab
@@ -40,6 +41,7 @@ export type Route =
   | { name: 'profile'; username: string }
   | { name: 'lab-chain' }
   | { name: 'lab-ai' }
+  | { name: 'lab-teardown' }
   | { name: 'lab-trace'; caseId: string | null }
   | { name: 'chat'; room: ChatRoom }
   | { name: 'invite'; token: string }
@@ -59,6 +61,7 @@ export const paths = {
   profile: (username: string) => `/u/${encodeURIComponent(username.toLowerCase())}`,
   labChain: () => '/lab/chain',
   labAi: () => '/lab/ai',
+  labTeardown: () => '/lab/teardown',
   labTrace: (caseId?: string | null) => (caseId ? `/lab/trace/${encodeURIComponent(caseId)}` : '/lab/trace'),
   chat: (room: ChatRoom) => `/chat/${room}`,
   invite: (token: string) => `/invite/${encodeURIComponent(token)}`,
@@ -102,6 +105,7 @@ export function matchRoute(pathname: string): Route {
   if (a === 'lab') {
     if (n === 2 && b === 'chain') return { name: 'lab-chain' };
     if (n === 2 && b === 'ai') return { name: 'lab-ai' };
+    if (n === 2 && b === 'teardown') return { name: 'lab-teardown' };
     if (n === 2 && b === 'trace') return { name: 'lab-trace', caseId: null };
     if (n === 3 && b === 'trace' && c) return CASE_RE.test(c) ? { name: 'lab-trace', caseId: c } : { name: 'notfound' };
   }
@@ -123,6 +127,7 @@ export function canonicalPath(r: Route): string | null {
     case 'profile': return paths.profile(r.username);
     case 'lab-chain': return paths.labChain();
     case 'lab-ai': return paths.labAi();
+    case 'lab-teardown': return paths.labTeardown();
     case 'lab-trace': return paths.labTrace(r.caseId);
     case 'chat': return paths.chat(r.room);
     case 'invite': return paths.invite(r.token);
