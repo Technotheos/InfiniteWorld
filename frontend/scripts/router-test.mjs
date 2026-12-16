@@ -19,6 +19,8 @@ assert.deepEqual(matchRoute('/lab/trace/golden-ticket'), { name: 'lab-trace', ca
 assert.deepEqual(matchRoute('/invite/' + 'a'.repeat(32)), { name: 'invite', token: 'a'.repeat(32) });
 assert.deepEqual(matchRoute('/lab/chain'), { name: 'lab-chain' });
 assert.deepEqual(matchRoute('/lab/ai'), { name: 'lab-ai' });
+assert.deepEqual(matchRoute('/lab/teardown'), { name: 'lab-teardown' });
+assert.deepEqual(matchRoute('/lab/teardown/x'), { name: 'notfound' });
 assert.deepEqual(matchRoute('/chat/trace-forensics'), { name: 'chat', room: 'trace-forensics' });
 assert.deepEqual(matchRoute('/studio/'), { name: 'studio', code: null }, 'a trailing slash is ignored');
 
@@ -31,7 +33,7 @@ for (const bad of ['/r', '/r/', '/r/AB', '/r/ABCDEFGHIJKLM', '/r/AB%20CD', '/r/A
 assert.equal(paths.game('abcde'), '/r/ABCDE');
 assert.equal(paths.profile('Alice'), '/u/alice');
 assert.equal(canonicalPath(matchRoute('/r/abcde')), '/r/ABCDE');
-for (const p of ['/', '/studio', '/studio/ABCDE', '/lab/trace/beacon', '/settings', '/admin', '/lab/chain', '/lab/ai'])
+for (const p of ['/', '/studio', '/studio/ABCDE', '/lab/trace/beacon', '/settings', '/admin', '/lab/chain', '/lab/ai', '/lab/teardown'])
   assert.equal(canonicalPath(matchRoute(p)), p);
 
 /* ---- credentials are recognised ---- */
