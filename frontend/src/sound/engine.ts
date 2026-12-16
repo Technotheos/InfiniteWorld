@@ -336,6 +336,13 @@ const SCENES: Record<string, Scene> = {
     air: { type: 'highpass', freq: 3200, q: 0.3, gain: 0.016, sway: 0.2 },
     notes: { pitches: [1800, 2100, 2600, 3100], wave: 'square', dur: 0.02, gain: 0.01, every: [2.5, 7], burst: [2, 6] },
   },
+  // Teardown Bay: a cold workshop hum, a slow low pulse, the odd probe tick
+  'teardown-lab': {
+    pad: { freqs: [55, 82.4, 123.5], type: 'sine', lp: 420, gain: 0.04, sway: 0.04 },
+    pulse: { freq: 41.2, rate: 0.35, gain: 0.05 },
+    air: { type: 'highpass', freq: 4200, q: 0.3, gain: 0.01, sway: 0.15 },
+    notes: { pitches: [1400, 2100, 2800], wave: 'square', dur: 0.025, gain: 0.01, every: [2, 6], burst: [1, 5] },
+  },
   'ai-lab': {
     pad: { freqs: [130.8, 196, 293.7], type: 'sine', lp: 1000, gain: 0.04, sway: 0.1 },
     air: { type: 'lowpass', freq: 800, q: 0.5, gain: 0.012, sway: 0.2 },
