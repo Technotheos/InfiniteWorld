@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Logo } from '../components/Logo';
 import { motion, useReducedMotion, type MotionProps } from 'framer-motion';
 import {
-  ArrowUpRight, Brain, Fingerprint, Gamepad2, Home as HomeIcon, LogOut, Music,
+  ArrowUpRight, Brain, Cpu, Fingerprint, Gamepad2, Home as HomeIcon, LogOut, Music,
   Settings as SettingsIcon, ShieldAlert,
 } from 'lucide-react';
 import '../styles/celestial.css';
@@ -14,6 +14,7 @@ import { usePrefs } from '../hooks/usePrefs';
 import type { EngineStatus } from '../hooks/useEngineStatus';
 import { MISSIONS, loadProgress, rankFor, totalXp } from '../game/chain-lab';
 import { CASES, SectorGrid, loadProgress as loadTrace } from '../trace-lab';
+import { LayerStack, TEARDOWN_MISSIONS, loadTeardown, teardownSolved } from '../teardown-lab';
 import { SlugToggles, useDockedToggles } from '../mascot';
 import { RoomPortals } from '../components/RoomPortals';
 import { FriendsPanel } from '../social/FriendsPanel';
@@ -32,6 +33,8 @@ interface HomeProps {
   onOpenAILab: () => void;
   /** Open the Trace Lab (digital forensics). */
   onOpenTrace: () => void;
+  /** Open the Teardown Bay (reverse engineering). */
+  onOpenTeardown: () => void;
   /** Open Starship Studio, optionally straight into a private session you were invited to. */
   onOpenStudio: (code?: string) => void;
   /** Enter a game room straight from its card (quick play, or a new private room). */
@@ -173,6 +176,7 @@ export default function Home({
   onOpenLab,
   onOpenAILab,
   onOpenTrace,
+  onOpenTeardown,
   onOpenStudio,
   onPlayMap,
   onJoinCode,
@@ -190,6 +194,8 @@ export default function Home({
   const [trace] = useState(loadTrace);
   const traceClosed = CASES.filter((c) => c.id in trace).length;
   const traceNext = CASES.find((c) => !(c.id in trace));
+  const [teardown] = useState(loadTeardown);
+  const teardownDone = teardownSolved(teardown);
   const reduce = useReducedMotion();
   const [prefs] = usePrefs();
   const status = STATUS_STYLES[engineStatus];
@@ -283,6 +289,9 @@ export default function Home({
             </button>
             <button onClick={() => void enter(onOpenTrace)} disabled={warping} className={`${navBtn} text-[#a49fb0] hover:text-[#ff8a93] hover:bg-red-400/5`}>
               <Fingerprint size={18} /> Trace Lab
+            </button>
+            <button onClick={() => void enter(onOpenTeardown)} disabled={warping} className={`${navBtn} text-[#a49fb0] hover:text-[#9b8cff] hover:bg-[#9b8cff]/5`}>
+              <Cpu size={18} /> Teardown Bay
             </button>
             <button onClick={() => void enter(() => onOpenStudio())} disabled={warping} className={`${navBtn} text-[#a49fb0] hover:text-[#e9b872] hover:bg-[#e9b872]/5`}>
               <Music size={18} /> Starship Studio
@@ -519,6 +528,38 @@ export default function Home({
                 </div>
                 <div className="lg:col-span-2">
                   <SectorGrid cols={24} rows={9} hidden={[30, 77, 119, 158]} running loop reduce={Boolean(reduce) || !prefs.ambient} className="w-full h-44" />
+                </div>
+              </div>
+            </div>
+          </motion.section>
+
+          {/* Featured room: Teardown Bay */}
+          <motion.section {...rise(3.7)} aria-label="Teardown Bay">
+            <div className="relative overflow-hidden rounded-3xl border border-[#9b8cff]/30 bg-[#0d0b16]/85 backdrop-blur-md p-6 sm:p-8 shadow-[0_0_60px_rgba(155,140,255,0.12)]">
+              <div className="relative grid lg:grid-cols-5 gap-6 items-center">
+                <div className="lg:col-span-3">
+                  <div className="flex flex-wrap gap-2 text-[11px] text-[#c9c4d2]">
+                    <span className="px-2.5 py-1 rounded-full border border-[#9b8cff]/40 text-[#9b8cff]">Reverse engineering</span>
+                    <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10">Disassembler + debugger</span>
+                    <span className="px-2.5 py-1 rounded-full bg-white/5 border border-white/10">Safe toy machine</span>
+                  </div>
+                  <h3 className="mt-3 text-4xl sm:text-5xl font-light" style={{ fontFamily: 'ui-monospace, Menlo, monospace', letterSpacing: '0.04em' }}>The Teardown Bay</h3>
+                  <p className="text-sm text-[#c9c4d2] leading-relaxed mt-3 max-w-xl">
+                    Sealed programs, taken apart layer by layer. Read the disassembly, step through it, trace its system calls, then prove your model of how it really works.
+                  </p>
+                  <div className="mt-6 flex flex-wrap items-center gap-4">
+                    <button
+                      onClick={() => void enter(onOpenTeardown)}
+                      disabled={warping}
+                      className={`px-6 py-3 rounded-xl bg-gradient-to-r from-[#e9b872] to-[#9b8cff] text-[#120d18] font-bold text-sm hover:brightness-110 disabled:opacity-60 transition flex items-center gap-2 ${FOCUS}`}
+                    >
+                      {teardownDone === TEARDOWN_MISSIONS.length ? 'Revisit the bench' : teardownDone ? 'Continue the teardown' : 'Open the first case'} <ArrowUpRight size={16} />
+                    </button>
+                    <span className="text-xs text-[#a49fb0]">{teardownDone} of {TEARDOWN_MISSIONS.length} missions solved</span>
+                  </div>
+                </div>
+                <div className="lg:col-span-2 flex justify-center py-6 pr-16">
+                  <LayerStack gap={26} size={150} flow={Boolean(prefs.ambient) && !reduce} float={Boolean(prefs.ambient) && !reduce} labels={false} />
                 </div>
               </div>
             </div>
