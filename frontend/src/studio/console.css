@@ -320,3 +320,7 @@
   .sp-guide-body { padding: 1rem; }
   .sp-guide-h h2 { display: none; }
 }
+
+/* Pattern tools: wraps onto more lines on narrow screens. */
+.sp-gen { flex-wrap: wrap; row-gap: .5rem; }
+.sp-gen .sp-seg { flex-wrap: wrap; }
