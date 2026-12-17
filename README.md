@@ -22,6 +22,10 @@ Infinite World is the opposite: a place to learn real skills, build things, play
 
 ---
 
+![TeardownBay](docs/Screenshots/Teardown_Bay.png)
+
+---
+
 ![Rooms](docs/Screenshots/Rooms.png)
 
 ---
