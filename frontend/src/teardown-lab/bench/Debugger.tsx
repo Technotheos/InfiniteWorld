@@ -1,160 +1,134 @@
-import { useState } from 'react';
-import { CheckCircle2, Lightbulb, XCircle } from 'lucide-react';
-import { LAYERS, type Mission } from './missions';
-import { judgeCondition, judgeInput, BACKUPD_CORRECT_EFFECT, BACKUPD_EFFECTS, HOURS, SAMPLE_UIDS, inHourWindow, type ConditionModel, type ConditionVerdict, type InputVerdict } from './verdict';
-import { HINT_COST, xpFor, type MissionState } from './store';
+import { useEffect, useRef, useState } from 'react';
+import { Play, RotateCcw, StepForward, SkipForward, X } from 'lucide-react';
+import type { BenchApi } from '../useBench';
+import { decodeAt } from '../vm/disasm';
+import { REG_NAMES, hex2, hexa } from '../vm/isa';
 
-interface Props {
-  mission: Mission;
-  state: MissionState;
-  onChange: (p: Partial<MissionState>) => void;
-  onSolved: () => void;
-}
-
-const num = (v: string, lo: number, hi: number) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
-
-function Reveal({ mission, justNow }: { mission: Mission; justNow: boolean }) {
-  const layer = LAYERS.find((l) => l.id === mission.opens)!;
+function RegCell({ name, value, before }: { name: string; value: number; before: number | undefined }) {
+  const changed = before !== undefined && before !== value;
   return (
-    <div className="td-reveal" role="status">
-      <div className="td-kicker">{justNow ? 'LAYER UNLOCKED' : 'LAYER OPEN'} · {layer.label}</div>
-      <p className="td-dim">{layer.about}</p>
-      <ol className="td-ol">{mission.specimen.reveal.map((t, i) => <li key={i}>{t}</li>)}</ol>
+    <div className={`td-reg ${changed ? 'chg' : ''}`}>
+      <span className="td-reg-n">{name}</span>
+      <span className="td-reg-v">{hexa(value)}</span>
+      <span className="td-reg-d">{value}{value >= 32 && value < 127 ? ` '${String.fromCharCode(value)}'` : ''}</span>
     </div>
   );
 }
 
-export function Verdict({ mission, state, onChange, onSolved }: Props) {
-  const spec = mission.specimen;
-  const [guess, setGuess] = useState('');
-  const [iv, setIv] = useState<InputVerdict | null>(null);
-  const [model, setModel] = useState<ConditionModel>({ uidFrom: 0, uidTo: 255, hourFrom: 0, hourTo: 23, effect: '' });
-  const [cv, setCv] = useState<ConditionVerdict | null>(null);
-  const [justNow, setJustNow] = useState(false);
-  const hintsShown = state.hintsUsed;
+export function Debugger({ b }: { b: BenchApi }) {
+  const m = b.machine;
+  const [cmd, setCmd] = useState('');
+  const [memAt, setMemAt] = useState('e0');
+  const logRef = useRef<HTMLDivElement>(null);
+  const hist = useRef<string[]>([]);
+  const hpos = useRef(0);
+  useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight }); }, [b.console.length]);
 
-  const record = (pass: boolean) => {
-    if (state.solved) return;
-    if (pass) {
-      onChange({ solved: true, xp: xpFor(state.wrong, state.hintsUsed) });
-      setJustNow(true);
-      onSolved();
-    } else onChange({ wrong: state.wrong + 1 });
+  const here = decodeAt(m.mem, m.ip);
+  const base = Math.max(0, Math.min(0xc0, parseInt(memAt, 16) || 0)) & 0xf8;
+  const stack: number[] = [];
+  for (let a = m.sp; a <= 0xff && stack.length < 8; a++) stack.push(a);
+  const submit = () => {
+    if (!cmd.trim()) return;
+    hist.current.push(cmd);
+    hpos.current = hist.current.length;
+    b.exec(cmd);
+    setCmd('');
   };
-
-  const submitInput = () => {
-    const v = judgeInput(spec, guess);
-    setIv(v);
-    record(v.pass);
-  };
-  const submitCondition = () => {
-    if (!model.effect) return;
-    const v = judgeCondition(spec, model, BACKUPD_CORRECT_EFFECT);
-    setCv(v);
-    record(v.pass);
-  };
-
-  const hintBox = (
-    <div className="td-hints">
-      <div className="td-kicker">HINTS <span className="td-dim">each costs {HINT_COST} XP</span></div>
-      {mission.hints.slice(0, hintsShown).map((h, i) => <p key={i} className="td-hint"><Lightbulb size={13} /> {h}</p>)}
-      {!state.solved && hintsShown < mission.hints.length && (
-        <button className="td-btn sm ghost" onClick={() => onChange({ hintsUsed: hintsShown + 1 })}>Show hint {hintsShown + 1} of {mission.hints.length}</button>
-      )}
-    </div>
-  );
 
   return (
-    <div className="td-grid2">
-      <section className="td-card" aria-label="Submit your model">
-        <div className="td-kicker">VERDICT · TEST YOUR MODEL</div>
-        <p className="td-p">{mission.ask}</p>
-
-        {mission.kind === 'input' ? (
-          <form className="td-addrow" onSubmit={(e) => { e.preventDefault(); submitInput(); }}>
-            <input className="td-input mono" value={guess} maxLength={12} spellCheck={false} autoComplete="off" placeholder="the accepted input" aria-label="Accepted input" onChange={(e) => setGuess(e.target.value)} />
-            <button className="td-btn primary" type="submit">Replay</button>
-          </form>
-        ) : (
-          <form className="td-model" onSubmit={(e) => { e.preventDefault(); submitCondition(); }}>
-            <fieldset>
-              <legend className="td-mono">WHO</legend>
-              <label className="td-field"><span>user id from</span><input className="td-input sm" type="number" min={0} max={255} value={model.uidFrom} onChange={(e) => setModel({ ...model, uidFrom: num(e.target.value, 0, 255) })} /></label>
-              <label className="td-field"><span>to</span><input className="td-input sm" type="number" min={0} max={255} value={model.uidTo} onChange={(e) => setModel({ ...model, uidTo: num(e.target.value, 0, 255) })} /></label>
-            </fieldset>
-            <fieldset>
-              <legend className="td-mono">WHEN</legend>
-              <label className="td-field"><span>hour from</span><input className="td-input sm" type="number" min={0} max={23} value={model.hourFrom} onChange={(e) => setModel({ ...model, hourFrom: num(e.target.value, 0, 23) })} /></label>
-              <label className="td-field"><span>to</span><input className="td-input sm" type="number" min={0} max={23} value={model.hourTo} onChange={(e) => setModel({ ...model, hourTo: num(e.target.value, 0, 23) })} /></label>
-              <span className="td-dim td-note">If "from" is larger than "to", the window wraps past midnight.</span>
-            </fieldset>
-            <fieldset>
-              <legend className="td-mono">WHAT IT DOES THEN</legend>
-              {BACKUPD_EFFECTS.map((e) => (
-                <label key={e.id} className="td-radio"><input type="radio" name="effect" checked={model.effect === e.id} onChange={() => setModel({ ...model, effect: e.id })} /> {e.text}</label>
-              ))}
-            </fieldset>
-            <button className="td-btn primary" type="submit" disabled={!model.effect}>Replay across {SAMPLE_UIDS.length * HOURS.length} situations</button>
-          </form>
-        )}
-
-        {state.wrong > 0 && !state.solved && <p className="td-dim td-note">{state.wrong} wrong submission{state.wrong === 1 ? '' : 's'} so far.</p>}
-
-        {mission.kind === 'input' && iv && (
-          <div className={`td-result ${iv.pass ? 'ok' : 'no'}`} role="status">
-            <div className="td-result-h">{iv.pass ? <CheckCircle2 size={16} /> : <XCircle size={16} />} {iv.pass ? 'The specimen accepted it.' : 'The specimen did not accept it.'}</div>
-            <pre className="td-screen">{iv.run.screen || '(no output)'}</pre>
-            <div className="td-dim td-mono">exit code {iv.run.exitCode ?? '-'} · {iv.run.steps} instructions · {iv.run.trace.length} syscalls</div>
-            {!iv.pass && <p className="td-dim td-note">Replayed against the untouched specimen. Patches on your bench do not count.</p>}
+    <div className="td-tool">
+      <div className="td-toolbar" role="group" aria-label="Run controls">
+        <button className="td-btn sm" onClick={b.step} title="Run one instruction"><StepForward size={13} /> Step</button>
+        <button className="td-btn sm" onClick={b.next} title="Run one instruction, treating a call as one step"><SkipForward size={13} /> Next</button>
+        <button className="td-btn sm primary" onClick={b.cont} title="Run until a breakpoint, a watchpoint or the end"><Play size={13} /> Continue</button>
+        <button className="td-btn sm ghost" onClick={b.reset} title="Start over"><RotateCcw size={13} /> Reset</button>
+      </div>
+      <div className={`td-status ${m.fault ? 'err' : ''}`} role="status">
+        <span className="td-mono">{m.halted ? 'ENDED' : b.started ? 'PAUSED' : 'READY'}</span> {b.status}
+      </div>
+      <div className="td-dbg">
+        <section className="td-panel" aria-label="Registers">
+          <h4 className="td-h">REGISTERS</h4>
+          <div className="td-regs">
+            {REG_NAMES.map((r, i) => <RegCell key={r} name={r} value={m.regs[i]!} before={b.prev?.regs[i]} />)}
+            <RegCell name="sp" value={m.sp} before={b.prev?.sp} />
+            <RegCell name="ip" value={m.ip} before={b.prev?.ip} />
           </div>
-        )}
-
-        {mission.kind === 'condition' && cv && (
-          <div className={`td-result ${cv.pass ? 'ok' : 'no'}`} role="status">
-            <div className="td-result-h">{cv.pass ? <CheckCircle2 size={16} /> : <XCircle size={16} />} {cv.pass ? 'Your model matches the specimen in every situation.' : `${cv.mismatches.length} of ${cv.checked} situations disagree${cv.effectOk ? '' : ', and the effect is wrong'}.`}</div>
-            <Grid model={model} truth={cv.truth} />
-            {cv.mismatches.slice(0, 4).map((m, i) => (
-              <p key={i} className="td-dim td-note">user {m.uid}, hour {m.hour}: the specimen {m.actual ? 'sends data out' : 'stays quiet'}, your model says {m.predicted ? 'it does' : 'it does not'}.</p>
+          <div className="td-flags">
+            <span className={`td-flag ${m.zf ? 'on' : ''} ${b.prev && b.prev.zf !== m.zf ? 'chg' : ''}`}>ZF {m.zf ? 1 : 0}</span>
+            <span className={`td-flag ${m.cf ? 'on' : ''} ${b.prev && b.prev.cf !== m.cf ? 'chg' : ''}`}>CF {m.cf ? 1 : 0}</span>
+            <span className="td-dim td-mono">steps {m.steps}</span>
+          </div>
+          <div className="td-next td-mono" title="The instruction about to run">next ▸ <span className="td-mn">{here.mnemonic}</span> {here.operands}</div>
+        </section>
+        <section className="td-panel" aria-label="Stack">
+          <h4 className="td-h">STACK <span className="td-dim">grows down from 0xff</span></h4>
+          {stack.length === 0 ? <div className="td-dim">empty</div> : stack.map((a, i) => (
+            <div key={a} className={`td-srow ${i === 0 ? 'top' : ''}`}><span className="td-dim">{hexa(a)}</span><span>{hexa(m.mem[a]!)}</span>{i === 0 && <span className="td-dim">← sp</span>}</div>
+          ))}
+        </section>
+        <section className="td-panel wide" aria-label="Memory">
+          <h4 className="td-h">MEMORY <span className="td-dim">live</span></h4>
+          <div className="td-toolbar">
+            {[['code', '00'], ['.data', hex2(b.spec.textEnd & 0xf8)], ['input', 'e0'], ['stack', 'f0']].map(([l, a]) => (
+              <button key={l} className={`td-chip ${memAt.toLowerCase() === a ? 'on' : ''}`} onClick={() => setMemAt(a!)}>{l}</button>
             ))}
-            {cv.mismatches.length === 0 && !cv.effectOk && <p className="td-dim td-note">The trigger is right. Look again at what the program does once it fires (the syscall trace shows it).</p>}
+            <label className="td-dim">at 0x<input className="td-input sm" value={memAt} maxLength={2} onChange={(e) => setMemAt(e.target.value)} aria-label="Memory address in hex" /></label>
           </div>
-        )}
-      </section>
-
-      <section className="td-card" aria-label="Hints and layer">
-        {state.solved ? (
-          <>
-            <div className="td-solved"><CheckCircle2 size={15} /> Solved · {state.xp} XP</div>
-            <Reveal mission={mission} justNow={justNow} />
-          </>
-        ) : (
-          <>
-            {hintBox}
-            <p className="td-note td-dim">Reward: {xpFor(state.wrong, state.hintsUsed)} XP now. Wrong submissions and hints lower it a little.</p>
-          </>
-        )}
-        {state.solved && hintsShown > 0 && hintBox}
-      </section>
-    </div>
-  );
-}
-
-/** The 168 situations: what the specimen really does, drawn over what the player predicted. */
-function Grid({ model, truth }: { model: ConditionModel; truth: boolean[][] }) {
-  return (
-    <div className="td-grid" role="img" aria-label="Rows are user ids, columns are hours. Filled cells are where the specimen sends data out. A red outline marks a cell your model got wrong.">
-      <div className="td-grid-row head"><span /> {HOURS.map((h) => <span key={h} className="td-dim">{h % 6 === 0 ? h : ''}</span>)}</div>
-      {SAMPLE_UIDS.map((uid, r) => (
-        <div key={uid} className="td-grid-row">
-          <span className="td-dim td-mono">{uid}</span>
-          {HOURS.map((h) => {
-            const actual = truth[r]![h]!;
-            const pred = uid >= model.uidFrom && uid <= model.uidTo && inHourWindow(h, model.hourFrom, model.hourTo);
-            return <i key={h} className={`${actual ? 'hit' : ''} ${actual !== pred ? 'miss' : ''}`} title={`user ${uid}, hour ${h}: ${actual ? 'leaks' : 'quiet'}`} />;
-          })}
+          <div className="td-mem">
+            {Array.from({ length: 8 }, (_, r) => (
+              <div key={r} className="td-memrow">
+                <span className="td-dim">{hex2(base + r * 8)}</span>
+                {Array.from({ length: 8 }, (_, c) => {
+                  const a = base + r * 8 + c;
+                  const v = m.mem[a]!;
+                  const chg = b.prev !== null && b.prev.mem[a] !== v;
+                  return (
+                    <button key={c} className={`td-mb ${chg ? 'chg' : ''} ${b.watches.includes(a) ? 'watch' : ''} ${v === 0 ? 'zero' : ''}`} title={`${hexa(a)} · click to ${b.watches.includes(a) ? 'stop watching' : 'watch'}`} onClick={() => (b.watches.includes(a) ? b.removeWatch(a) : b.addWatch(a))}>{hex2(v)}</button>
+                  );
+                })}
+                <span className="td-dim td-ascii">{Array.from({ length: 8 }, (_, c) => { const v = m.mem[base + r * 8 + c]!; return v >= 32 && v < 127 ? String.fromCharCode(v) : '.'; }).join('')}</span>
+              </div>
+            ))}
+          </div>
+          <div className="td-dim td-note">Click a byte to watch it: Continue stops when it changes.</div>
+        </section>
+        <section className="td-panel wide" aria-label="Breakpoints and watchpoints">
+          <h4 className="td-h">PROBES</h4>
+          <div className="td-chips">
+            {b.breakpoints.size === 0 && b.watches.length === 0 && <span className="td-dim">None. Click a dot in the disassembly to set a breakpoint.</span>}
+            {[...b.breakpoints].sort((x, y) => x - y).map((a) => (
+              <span key={`b${a}`} className="td-probe"><button onClick={() => b.goto(a)}>● {hexa(a)}</button><button aria-label={`Remove breakpoint ${hexa(a)}`} onClick={() => b.toggleBp(a)}><X size={11} /></button></span>
+            ))}
+            {b.watches.map((a) => (
+              <span key={`w${a}`} className="td-probe watch"><button onClick={() => b.setSel(a)}>◆ {hexa(a)}</button><button aria-label={`Stop watching ${hexa(a)}`} onClick={() => b.removeWatch(a)}><X size={11} /></button></span>
+            ))}
+          </div>
+        </section>
+      </div>
+      <div className="td-con" aria-label="Debugger console">
+        <div className="td-conlog" ref={logRef} role="log">
+          {b.console.map((l) => <div key={l.id} className={`td-cl ${l.kind}`}>{l.kind === 'in' ? '(tdb) ' : ''}{l.text}</div>)}
         </div>
-      ))}
-      <div className="td-dim td-note">user id down, hour across</div>
+        <form className="td-conin" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+          <span className="td-mono">(tdb)</span>
+          <input
+            className="td-input"
+            value={cmd}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoComplete="off"
+            aria-label="Debugger command"
+            placeholder="break 0x12 · step · continue · x/8xb 0xe0 · help"
+            onChange={(e) => setCmd(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowUp' && hist.current.length) { hpos.current = Math.max(0, hpos.current - 1); setCmd(hist.current[hpos.current] ?? ''); e.preventDefault(); }
+              if (e.key === 'ArrowDown' && hist.current.length) { hpos.current = Math.min(hist.current.length, hpos.current + 1); setCmd(hist.current[hpos.current] ?? ''); e.preventDefault(); }
+            }}
+          />
+        </form>
+      </div>
     </div>
   );
 }

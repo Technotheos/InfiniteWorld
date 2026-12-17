@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Logo } from '../components/Logo';
 import { motion, useReducedMotion, type MotionProps } from 'framer-motion';
 import {
@@ -170,6 +170,56 @@ function MiniNeuralNet() {
 /* -------------------------------------------------------------------------- */
 /*  Home                                                                      */
 /* -------------------------------------------------------------------------- */
+
+
+/* Teardown Bay emblem: a sealed object that is scanned, opened layer by layer, resolved, then sealed again. */
+const TD_STEPS: { cap: string; gap: number; lit: number; scan?: boolean }[] = [
+  { cap: 'SEALED · NO MANUAL', gap: 3, lit: 4 },
+  { cap: 'SCANNING', gap: 9, lit: 4, scan: true },
+  { cap: 'OBSERVING', gap: 54, lit: 1 },
+  { cap: 'PROBING', gap: 54, lit: 2 },
+  { cap: 'MAPPING', gap: 54, lit: 3 },
+  { cap: 'MODEL BUILT', gap: 54, lit: 4 },
+  { cap: 'VERIFIED', gap: 54, lit: 4 },
+  { cap: 'RESEALING', gap: 3, lit: 4 },
+];
+const TD_VARS = { '--gold': '#e9b872', '--violet': '#9b8cff', '--cyan': '#5ee7ff', '--mu': '#a49fb0', '--tx': '#eee9dc', '--mono': 'ui-monospace, Menlo, monospace' } as CSSProperties;
+
+function TeardownEmblem({ animate }: { animate: boolean }) {
+  const [i, setI] = useState(animate ? 0 : 6);
+  useEffect(() => {
+    if (!animate) { setI(6); return; }
+    const t = window.setTimeout(() => setI((n) => (n + 1) % TD_STEPS.length), i === 0 ? 1500 : i === 1 ? 1700 : i === 6 ? 2200 : 1250);
+    return () => clearTimeout(t);
+  }, [i, animate]);
+  const s = TD_STEPS[i]!;
+  const lit = { shell: s.lit >= 1, logic: s.lit >= 2, memory: s.lit >= 3, core: s.lit >= 4 };
+  return (
+    <div className="flex flex-col items-center gap-5" style={TD_VARS}>
+      <div className="relative" style={{ width: 170, height: 170, margin: '34px 0' }}>
+        <LayerStack gap={s.gap} size={170} lit={lit} flow={animate} float={animate} labels={false} speed={1100} />
+        {s.scan && animate && (
+          <motion.div
+            key="scan"
+            className="absolute left-[-30px] right-[-30px] h-[2px] pointer-events-none"
+            style={{ background: '#5ee7ff', boxShadow: '0 0 18px 3px rgba(94,231,255,.55)' }}
+            initial={{ top: '-8%', opacity: 0 }}
+            animate={{ top: '108%', opacity: [0, 1, 1, 0] }}
+            transition={{ duration: 1.6, ease: 'easeInOut' }}
+          />
+        )}
+      </div>
+      <div className="w-full max-w-[260px]" aria-live="off">
+        <div className="text-center text-[11px] tracking-[0.3em] text-[#e9b872]" style={{ fontFamily: 'ui-monospace, Menlo, monospace' }}>{s.cap}</div>
+        <div className="mt-2 flex gap-1" aria-hidden>
+          {TD_STEPS.map((_, k) => (
+            <span key={k} className="h-[3px] flex-1 rounded-full transition-colors duration-500" style={{ background: k <= i ? (k === 1 ? '#5ee7ff' : '#9b8cff') : 'rgba(255,255,255,.1)' }} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function Home({
   username,
@@ -558,8 +608,8 @@ export default function Home({
                     <span className="text-xs text-[#a49fb0]">{teardownDone} of {TEARDOWN_MISSIONS.length} missions solved</span>
                   </div>
                 </div>
-                <div className="lg:col-span-2 flex justify-center py-6 pr-16">
-                  <LayerStack gap={26} size={150} flow={Boolean(prefs.ambient) && !reduce} float={Boolean(prefs.ambient) && !reduce} labels={false} />
+                <div className="lg:col-span-2 flex justify-center py-2">
+                  <TeardownEmblem animate={Boolean(prefs.ambient) && !reduce} />
                 </div>
               </div>
             </div>
