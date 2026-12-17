@@ -8,8 +8,7 @@ An INFINITE WORLD of Creativity, Activity, Intellectuality, and Fun.
 
 ---
 
-> **Status: early development.** Not production ready. Read [Known limitations](#known-limitations) and
-> [SECURITY.md](SECURITY.md) before exposing it to anyone.
+> **Status: early development.** Not production ready.
 
 ## Why this exists
 
