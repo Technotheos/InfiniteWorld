@@ -1,6 +1,7 @@
 import { memo, useRef, useState } from 'react';
 import { GuideLink } from './Guide';
 import { Menu } from './Menu';
+import { PatternTools } from './PatternTools';
 import { defaultVel, isDrumTrack, KITS, SWING_MAX, SWING_MIN, TRACKS, VEL_ACCENT, VEL_GHOST, VEL_MAX, VEL_MIN, VEL_NORMAL, type KitStatus } from './audio';
 import { PRODUCER_COLORS, type StudioMember, type StudioSend } from './studioApi';
 import type { PatternState } from './useStudio';
@@ -166,6 +167,8 @@ export function BeatBay({ cells, pattern, trail, members, step, canEdit, send, s
           </span>
         )}
       </div>
+
+      {canEdit && <PatternTools grid={{ cells, vel: pattern.vel, kits: pattern.kits, swing: pattern.swing }} send={send} />}
 
       <div className="sp-grid" role="group" aria-label="Step sequencer, 8 tracks by 16 steps">
         {TRACKS.map((tr, t) => {
