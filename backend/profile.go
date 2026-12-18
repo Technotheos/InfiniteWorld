@@ -46,6 +46,9 @@ var (
 	PublicAvatarHandler = http.HandlerFunc(publicAvatarHandler)
 )
 
+// onRename is filled at startup by the parts that keep data under a username.
+var onRename []func(oldName, newName string)
+
 func requireMethod(w http.ResponseWriter, r *http.Request, method string) bool {
 	if r.Method == method {
 		return true
@@ -312,6 +315,11 @@ func usernameHandler(w http.ResponseWriter, r *http.Request) {
 			storeUnavailable(w, "rename", err)
 		}
 		return
+	}
+
+	// Saved studios and shared songs follow the account, not the old name.
+	for _, f := range onRename {
+		f(current, next)
 	}
 
 	// The old token carries the old name, so hand back a fresh one.
