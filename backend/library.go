@@ -42,14 +42,15 @@ const (
 )
 
 type libSong struct {
-	ID      string
-	Owner   string
-	Title   string
-	Artist  string
-	Hash    string // of the upload, so sharing the same file twice does not duplicate it
-	Bytes   int64
-	DurMs   int
-	AddedAt time.Time
+	ID       string
+	Owner    string
+	Title    string
+	Artist   string
+	Hash     string // of the upload, so sharing the same file twice does not duplicate it
+	Bytes    int64
+	DurMs    int
+	HasCover bool
+	AddedAt  time.Time
 }
 
 type songLibrary struct {
@@ -64,7 +65,8 @@ var (
 	errLibFull       = errors.New("the song library is full; remove a song first")
 )
 
-func (l *songLibrary) path(id string) string { return filepath.Join(l.dir, id+".m4a") }
+func (l *songLibrary) path(id string) string      { return filepath.Join(l.dir, id+".m4a") }
+func (l *songLibrary) coverPath(id string) string { return filepath.Join(l.dir, id+".jpg") }
 
 func (l *songLibrary) saveLocked() error {
 	b, err := json.Marshal(l.songs)
@@ -103,6 +105,7 @@ func registerLibrary(mux *http.ServeMux) error {
 	mux.HandleFunc("/api/library/delete", AuthMiddleware(l.handleDelete))
 	mux.HandleFunc("/api/library/url", AuthMiddleware(l.handleURL))
 	mux.HandleFunc("/api/library/media/", l.handleMedia)
+	mux.HandleFunc("/api/library/cover/", l.handleCover)
 	return nil
 }
 
@@ -145,10 +148,53 @@ type libRow struct {
 	Owner  string `json:"owner"`
 	DurMs  int    `json:"dur_ms"`
 	Mine   bool   `json:"mine"`
+	Cover  string `json:"cover,omitempty"` // signed link, when the song has a picture
 }
 
 func (s libSong) row(me string) libRow {
-	return libRow{s.ID, s.Title, s.Artist, s.Owner, s.DurMs, s.Owner == me}
+	r := libRow{ID: s.ID, Title: s.Title, Artist: s.Artist, Owner: s.Owner, DurMs: s.DurMs, Mine: s.Owner == me}
+	if s.HasCover {
+		e := strconv.FormatInt(time.Now().Add(libURLTTL).Unix(), 10)
+		r.Cover = fmt.Sprintf("/api/library/cover/%s?u=%s&e=%s&s=%s", s.ID, me, e, studioMAC("librarycover", s.ID, me, e))
+	}
+	return r
+}
+
+// sniffCover names the decoder for a JPEG, PNG or WebP picture.
+func sniffCover(b []byte) (string, bool) {
+	switch {
+	case len(b) > 4 && b[0] == 0xFF && b[1] == 0xD8 && b[2] == 0xFF:
+		return "mjpeg", true
+	case len(b) > 8 && string(b[1:4]) == "PNG":
+		return "png", true
+	case len(b) > 12 && string(b[0:4]) == "RIFF" && string(b[8:12]) == "WEBP":
+		return "webp", true
+	}
+	return "", false
+}
+
+// storeCover re-encodes the picture next to the song. A bad picture is dropped quietly: the song still plays.
+func (l *songLibrary) storeCover(ctx context.Context, id string, pic []byte) bool {
+	dec, ok := sniffCover(pic)
+	if !ok {
+		return false
+	}
+	tmp, err := studioStore.tmpFile()
+	if err != nil {
+		return false
+	}
+	in := tmp.Name()
+	defer os.Remove(in)
+	_, werr := tmp.Write(pic)
+	tmp.Close()
+	if werr != nil {
+		return false
+	}
+	if err := studioBin.cover(ctx, filepath.Dir(in), in, l.coverPath(id), dec); err != nil {
+		os.Remove(l.coverPath(id))
+		return false
+	}
+	return true
 }
 
 func (l *songLibrary) handleList(w http.ResponseWriter, r *http.Request) {
@@ -222,6 +268,7 @@ func (l *songLibrary) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	fields := map[string]string{}
 	var raw, hash string
+	var pic []byte
 	defer func() {
 		if raw != "" {
 			os.Remove(raw)
@@ -235,6 +282,10 @@ func (l *songLibrary) handleUpload(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			writeError(w, http.StatusBadRequest, "The upload was cut off.")
 			return
+		}
+		if part.FormName() == "cover" { // before the file, so it is read ahead of the audio
+			pic, _ = io.ReadAll(io.LimitReader(part, 2<<20))
+			continue
 		}
 		if name := part.FormName(); name != "file" {
 			b, _ := io.ReadAll(io.LimitReader(part, 512))
@@ -273,9 +324,16 @@ func (l *songLibrary) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 
 	l.mu.Lock()
-	for _, s := range l.songs {
+	for id, s := range l.songs {
 		if s.Owner == me && s.Hash == hash {
 			l.mu.Unlock()
+			if !s.HasCover && len(pic) > 0 && l.storeCover(r.Context(), id, pic) { // an earlier upload had no picture
+				l.mu.Lock()
+				s.HasCover = true
+				l.songs[id] = s
+				_ = l.saveLocked()
+				l.mu.Unlock()
+			}
 			writeJSON(w, http.StatusOK, s.row(me))
 			return
 		}
@@ -311,11 +369,13 @@ func (l *songLibrary) handleUpload(w http.ResponseWriter, r *http.Request) {
 	}
 	song := libSong{ID: id, Owner: me, Title: title, Artist: stripText(fields["artist"], 80, false),
 		Hash: hash, Bytes: st.Size(), DurMs: ms, AddedAt: time.Now()}
+	song.HasCover = len(pic) > 0 && l.storeCover(r.Context(), id, pic)
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if !l.roomLocked(me, song.Bytes) {
 		os.Remove(l.path(id))
+		os.Remove(l.coverPath(id))
 		writeError(w, http.StatusInsufficientStorage, capitalize(errLibFull.Error())+".")
 		return
 	}
@@ -323,6 +383,7 @@ func (l *songLibrary) handleUpload(w http.ResponseWriter, r *http.Request) {
 	if err := l.saveLocked(); err != nil {
 		delete(l.songs, id)
 		os.Remove(l.path(id))
+		os.Remove(l.coverPath(id))
 		writeError(w, http.StatusInternalServerError, "Could not store the song.")
 		return
 	}
@@ -357,6 +418,7 @@ func (l *songLibrary) handleDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	os.Remove(l.path(id))
+	os.Remove(l.coverPath(id))
 	auditOK(r, "library.delete", id, map[string]any{"owner": s.Owner})
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
@@ -410,5 +472,44 @@ func (l *songLibrary) handleMedia(w http.ResponseWriter, r *http.Request) {
 	hd.Set("X-Content-Type-Options", "nosniff")
 	hd.Set("Cache-Control", "private, no-store")
 	hd.Set("Cross-Origin-Resource-Policy", "cross-origin") // the app and the API are on different origins
+	http.ServeContent(w, r, "", st.ModTime(), f)
+}
+
+func (l *songLibrary) handleCover(w http.ResponseWriter, r *http.Request) {
+	setSecurityHeaders(w)
+	applyCORS(w, r)
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		w.Header().Set("Allow", "GET, HEAD")
+		writeError(w, http.StatusMethodNotAllowed, "Method not allowed")
+		return
+	}
+	id := strings.TrimPrefix(r.URL.Path, "/api/library/cover/")
+	q := r.URL.Query()
+	user, e := q.Get("u"), q.Get("e")
+	exp, err := strconv.ParseInt(e, 10, 64)
+	if err != nil || time.Now().Unix() > exp || !macEqual(studioMAC("librarycover", id, user, e), q.Get("s")) || !userExists(r.Context(), user) {
+		writeError(w, http.StatusForbidden, "Link expired.")
+		return
+	}
+	if s, ok := l.get(id); !ok || !s.HasCover {
+		writeError(w, http.StatusNotFound, "Not found.")
+		return
+	}
+	f, err := os.Open(l.coverPath(id))
+	if err != nil {
+		writeError(w, http.StatusNotFound, "Not found.")
+		return
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		writeError(w, http.StatusNotFound, "Not found.")
+		return
+	}
+	hd := w.Header()
+	hd.Set("Content-Type", "image/jpeg")
+	hd.Set("X-Content-Type-Options", "nosniff")
+	hd.Set("Cache-Control", "private, max-age=3600")
+	hd.Set("Cross-Origin-Resource-Policy", "cross-origin")
 	http.ServeContent(w, r, "", st.ModTime(), f)
 }
