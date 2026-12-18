@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  ChevronDown, Music, Pause, Play, Plus, Repeat, Repeat1, Shuffle, SkipBack, SkipForward, Volume1, Volume2, VolumeX, X,
+  ChevronDown, Globe, Loader2, Music, Pause, Play, Plus, Repeat, Repeat1, Share2, Shuffle, SkipBack, SkipForward, Trash2, Volume1, Volume2, VolumeX, X,
 } from 'lucide-react';
 import { FOCUS } from '../game/chain-lab/ui';
 import {
-  addFiles, cycleRepeat, dismissMicNotice, isBad, next, playIndex, prev, removeTrack, seek, setVolume, toggle, toggleMute,
-  toggleShuffle, useMusic, type Track,
+  addFiles, addFromLibrary, cycleRepeat, deleteShared, dismissMicNotice, isBad, next, playIndex, prev, refreshLibrary, removeTrack,
+  resetLibrary, seek, setVolume, shareAll, shareTrack, toggle, toggleMute, toggleShuffle, useMusic, type Track,
 } from './musicStore';
 import { useMusicSlot } from './musicSlot';
+import { subscribe as onSession, getSession } from '../session';
 import './music.css';
  
 /**
@@ -77,6 +78,24 @@ export function MusicPlayer() {
   const fileRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const anchor = useAnchor(slot, open && wide);
+  // 'all' or a track id while the "everybody will hear this" question is showing.
+  const [confirm, setConfirm] = useState<string | null>(null);
+
+  // The shared list follows the login: fetched when someone signs in, dropped when they sign out.
+  useEffect(() => {
+    let last = getSession()?.username ?? null;
+    if (last) void refreshLibrary();
+    return onSession((s) => {
+      const now = s?.username ?? null;
+      if (now === last) return;
+      last = now;
+      if (now) void refreshLibrary();
+      else resetLibrary();
+    });
+  }, []);
+  useEffect(() => {
+    if (open && getSession()) void refreshLibrary(); // pick up songs added since you last looked
+  }, [open]);
  
   const has = m.tracks.length > 0;
   const track: Track | undefined = m.tracks[m.index];
@@ -193,7 +212,7 @@ export function MusicPlayer() {
                 </div>
                 <div className="min-w-0">
                   <div className="truncate text-sm text-[#eee9dc]" title={track.title}>{track.title}</div>
-                  <div className="truncate font-mono text-[10px] uppercase tracking-[0.16em] text-[#a49fb0]">{track.artist || 'local file'}</div>
+                  <div className="truncate font-mono text-[10px] uppercase tracking-[0.16em] text-[#a49fb0]">{track.artist || (track.remote ? `shared by ${track.owner}` : 'on this device')}</div>
                 </div>
               </div>
             ) : null}
@@ -283,7 +302,21 @@ export function MusicPlayer() {
                         <span className={`min-w-0 flex-1 truncate text-[12px] ${isBad(t.id) ? 'text-[#a49fb0] line-through' : current ? 'text-[#eee9dc]' : 'text-[#cfc9bb]'}`}>{t.title}</span>
                         <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#a49fb0]">{t.duration ? fmt(t.duration) : '–:––'}</span>
                       </button>
-                      <button type="button" aria-label={`Remove ${t.title}`} onClick={() => removeTrack(t.id)} className={`${ICON_BTN} h-7 w-7 shrink-0 hover:!text-[#ff5d4a]`}>
+                      {t.sharing ? (
+                        <span className="grid h-7 w-7 shrink-0 place-items-center text-[#9b8cff]" role="status" aria-label={`Sharing ${t.title}`}><Loader2 size={13} className="animate-spin" aria-hidden="true" /></span>
+                      ) : t.remote ? (
+                        <span className="grid h-7 w-5 shrink-0 place-items-center text-[#3ea6ff]" title={t.mine ? 'Shared by you' : `Shared by ${t.owner}`}><Globe size={12} aria-label={t.mine ? 'Shared by you' : `Shared by ${t.owner}`} /></span>
+                      ) : t.file ? (
+                        <button type="button" aria-label={`Share ${t.title} with everyone`} title="Share with everyone" onClick={() => setConfirm(t.id)} className={`${ICON_BTN} h-7 w-7 shrink-0 hover:!text-[#3ea6ff]`}>
+                          <Share2 size={13} aria-hidden="true" />
+                        </button>
+                      ) : null}
+                      {t.remote && t.mine && (
+                        <button type="button" aria-label={`Remove ${t.title} from the shared library`} title="Remove from the shared library for everyone" onClick={() => void deleteShared(t.remote!)} className={`${ICON_BTN} h-7 w-7 shrink-0 hover:!text-[#ff5d4a]`}>
+                          <Trash2 size={13} aria-hidden="true" />
+                        </button>
+                      )}
+                      <button type="button" aria-label={`Remove ${t.title} from my playlist`} title="Remove from my playlist" onClick={() => removeTrack(t.id)} className={`${ICON_BTN} h-7 w-7 shrink-0 hover:!text-[#ff5d4a]`}>
                         <X size={13} aria-hidden="true" />
                       </button>
                     </li>
@@ -294,6 +327,53 @@ export function MusicPlayer() {
               <p className="mt-3 rounded-xl px-2 py-4 text-center text-[12px] text-[#a49fb0]">Drop audio files here</p>
             )}
  
+            {confirm && (
+              <div role="alertdialog" aria-label="Share with everyone" className="mt-2 rounded-xl border border-[#3ea6ff]/40 bg-[#3ea6ff]/5 p-2.5 text-[11px] text-[#cfc9bb]">
+                <p>{confirm === 'all' ? 'These songs' : 'This song'} will be uploaded to the server and everybody signed in can listen. Only share music you have the right to share.</p>
+                <div className="mt-2 flex gap-2">
+                  <button type="button" autoFocus onClick={() => { const c = confirm; setConfirm(null); void (c === 'all' ? shareAll() : shareTrack(c)); }} className={`rounded-lg bg-[#3ea6ff] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#06050b] ${FOCUS}`}>I can share it</button>
+                  <button type="button" onClick={() => setConfirm(null)} className={`rounded-lg border border-white/20 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-[#a49fb0] ${FOCUS}`}>Cancel</button>
+                </div>
+              </div>
+            )}
+            {!confirm && m.tracks.some((t) => t.file && !t.remote && !t.sharing) && (
+              <button type="button" onClick={() => setConfirm('all')} className={`mt-2 flex w-full items-center justify-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-[#a49fb0] hover:text-[#3ea6ff] ${FOCUS}`}>
+                <Share2 size={12} aria-hidden="true" /> Share my songs with everyone
+              </button>
+            )}
+
+            {/* songs other people (or you, earlier) shared, not yet in my playlist: I choose which to use */}
+            {(() => {
+              const inList = new Set(m.tracks.map((t) => t.remote));
+              const more = m.library.filter((x) => !inList.has(x.id));
+              if (m.libraryState === 'failed') return <p className="mt-3 text-center text-[11px] text-[#a49fb0]">Couldn't load shared songs. <button type="button" className={`underline ${FOCUS}`} onClick={() => void refreshLibrary()}>Try again</button></p>;
+              if (more.length === 0) return null;
+              return (
+                <div className="mt-3">
+                  <div className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#3ea6ff]">Shared songs · {more.length}</div>
+                  <ul className="mp-scroll mt-1 max-h-[140px] overflow-y-auto" aria-label="Shared songs">
+                    {more.map((x) => (
+                      <li key={x.id} className="flex items-center gap-1 rounded-lg hover:bg-white/5">
+                        <div className="min-w-0 flex-1 px-2 py-1.5">
+                          <div className="truncate text-[12px] text-[#cfc9bb]" title={x.title}>{x.title}</div>
+                          <div className="truncate font-mono text-[9px] uppercase tracking-[0.14em] text-[#a49fb0]">{x.artist ? `${x.artist} · ` : ''}by {x.owner}</div>
+                        </div>
+                        <span className="shrink-0 font-mono text-[10px] tabular-nums text-[#a49fb0]">{x.dur_ms ? fmt(x.dur_ms / 1000) : ''}</span>
+                        <button type="button" aria-label={`Add ${x.title} to my playlist`} title="Add to my playlist" onClick={() => addFromLibrary(x.id)} className={`${ICON_BTN} h-7 w-7 shrink-0 hover:!text-[#e9b872]`}>
+                          <Plus size={14} aria-hidden="true" />
+                        </button>
+                        {x.mine && (
+                          <button type="button" aria-label={`Remove ${x.title} from the shared library`} title="Remove from the shared library for everyone" onClick={() => void deleteShared(x.id)} className={`${ICON_BTN} h-7 w-7 shrink-0 hover:!text-[#ff5d4a]`}>
+                            <Trash2 size={13} aria-hidden="true" />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })()}
+
             <button
               type="button"
               onClick={pick}
