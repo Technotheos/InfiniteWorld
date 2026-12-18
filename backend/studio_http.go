@@ -74,6 +74,7 @@ type studioHub struct {
 	nonces  map[string]time.Time
 	reports []studioReport
 	repSeq  int
+	saveDir string // where sessions are saved; "" = not saved
 }
 
 // studioHubInst lets the presence counter ask how many producers are on air.
@@ -89,7 +90,13 @@ func (h *studioHub) Register(mux *http.ServeMux) error {
 	if err := initStudioStorage(); err != nil {
 		return fmt.Errorf("studio storage: %w", err)
 	}
+	if err := h.enablePersistence(); err != nil {
+		return fmt.Errorf("studio sessions: %w", err)
+	}
+	onRename = append(onRename, h.renameUser)
 	initStudioTools()
+	mux.HandleFunc("/api/studio/mine", AuthMiddleware(h.handleMine))
+	mux.HandleFunc("/api/studio/forget", AuthMiddleware(h.handleForgetSaved))
 	mux.HandleFunc("/api/studio/rooms", AuthMiddleware(h.handleCreate))
 	mux.HandleFunc("/api/studio/quick", AuthMiddleware(h.handleQuick))
 	mux.HandleFunc("/api/studio/join", AuthMiddleware(h.handleJoin))
@@ -125,8 +132,10 @@ func (h *studioHub) run(ctx context.Context) {
 			for _, r := range rooms {
 				r.tick(now)
 			}
+			h.saveAll()
 			if now.Sub(last) > 5*time.Minute {
 				last = now
+				h.expireSaved(now)
 				studioStore.sweep(now)
 				h.mu.Lock()
 				for n, exp := range h.nonces {
@@ -140,28 +149,32 @@ func (h *studioHub) run(ctx context.Context) {
 	}
 }
 
+// room finds a studio, waking a saved one if it is asleep.
 func (h *studioHub) room(code string) *studioRoom {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.rooms[code]
-}
-
-func (h *studioHub) forget(code string) {
-	h.mu.Lock()
+	if r := h.rooms[code]; r != nil && !r.asleep.Load() {
+		return r
+	}
 	delete(h.rooms, code)
-	h.mu.Unlock()
-	log.Printf("[STUDIO ROOM CLOSED] %s", code)
+	return h.wakeLocked(code)
 }
 
 func (h *studioHub) newRoomLocked(host string, private bool) (*studioRoom, error) {
 	if len(h.rooms) >= studioMaxRooms {
 		return nil, errors.New("the studio dock is full right now; try again soon")
 	}
+	if h.saveDir != "" && h.ownedCount(host) >= studioMaxSaved {
+		return nil, fmt.Errorf("you have %d saved studios; delete one first", studioMaxSaved)
+	}
 	code := randomCodeN(codeLenPrivate)
-	for h.rooms[code] != nil {
+	for h.rooms[code] != nil || h.isSaved(code) {
 		code = randomCodeN(codeLenPrivate)
 	}
 	r := newStudioRoom(code, h, host, private)
+	if h.saveDir != "" {
+		r.owner = host
+	}
 	h.rooms[code] = r
 	log.Printf("[STUDIO ROOM] %s private=%v", code, private)
 	return r, nil
@@ -691,7 +704,7 @@ func (h *studioHub) studioCanRead(user string, it studioItem) bool {
 	if it.Published {
 		return true
 	}
-	if rm := h.room(it.Room); rm != nil {
+	if rm := h.liveRoom(it.Room); rm != nil {
 		return rm.isMember(user)
 	}
 	return false
