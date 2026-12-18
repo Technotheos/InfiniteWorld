@@ -154,6 +154,21 @@ export interface Invite {
 
 export const studioInvites = async (): Promise<Invite[]> => (await call<{ invites: Invite[] }>('/api/studio/invites')).invites ?? [];
 
+export interface SavedStudio {
+  code: string;
+  private: boolean;
+  /** epoch ms of the last change */
+  updated: number;
+  bpm: number;
+  notes: number;
+  takes: number;
+}
+
+/** Studios you created and worked in. They are kept for you, even when everyone has left. */
+export const myStudios = async (): Promise<SavedStudio[]> => (await call<{ sessions: SavedStudio[] }>('/api/studio/mine')).sessions ?? [];
+
+export const forgetStudio = (code: string) => call<{ ok: boolean }>('/api/studio/forget', { code });
+
 export interface PublishedTrack {
   id: string;
   title: string;
