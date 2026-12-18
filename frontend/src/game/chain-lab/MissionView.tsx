@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Lightbulb } from 'lucide-react';
 import type { Mission } from './missions';
 import { Bench } from './Bench';
 import { SimStage } from './SimStage';
-import { BASE_XP, BONUS_XP } from './progress';
+import { BASE_XP, BONUS_XP, clearRun, loadRun, saveRun } from './progress';
 import { FOCUS } from './ui';
 
 /* ========================================================================== */
@@ -31,26 +31,34 @@ export function MissionView({
   onBack: () => void;
   onComplete: (id: string, xp: number) => void;
 }) {
-  const [stage, setStage] = useState<Stage>('brief');
-  const [unlocked, setUnlocked] = useState(0);
+  // Pick up where this person left off (set once, when the mission opens).
+  const [resume] = useState(() => loadRun(mission.id));
+  const [stage, setStage] = useState<Stage>((resume?.stage as Stage | undefined) ?? 'brief');
+  const [unlocked, setUnlocked] = useState(resume?.unlocked ?? 0);
   const [runToken, setRunToken] = useState(0);
-  const [patched, setPatched] = useState(false);
+  const [patched, setPatched] = useState(resume?.patched ?? false);
 
-  const [picked, setPicked] = useState<number[]>([]);
-  const [auditTries, setAuditTries] = useState(0);
-  const [hintUsed, setHintUsed] = useState(false);
-  const [auditSolved, setAuditSolved] = useState(false);
-  const [auditMsg, setAuditMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
+  const [picked, setPicked] = useState<number[]>(resume?.picked ?? []);
+  const [auditTries, setAuditTries] = useState(resume?.auditTries ?? 0);
+  const [hintUsed, setHintUsed] = useState(resume?.hintUsed ?? false);
+  const [auditSolved, setAuditSolved] = useState(resume?.auditSolved ?? false);
+  const [auditMsg, setAuditMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(resume?.auditMsg ?? null);
 
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [patchTries, setPatchTries] = useState(0);
-  const [patchSolved, setPatchSolved] = useState(false);
-  const [patchMsg, setPatchMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(null);
+  const [chosen, setChosen] = useState<string | null>(resume?.chosen ?? null);
+  const [patchTries, setPatchTries] = useState(resume?.patchTries ?? 0);
+  const [patchSolved, setPatchSolved] = useState(resume?.patchSolved ?? false);
+  const [patchMsg, setPatchMsg] = useState<{ tone: 'ok' | 'bad'; text: string } | null>(resume?.patchMsg ?? null);
 
   const earned = alreadyDone
     ? 0
     : BASE_XP + (auditTries === 0 && !hintUsed ? BONUS_XP : 0) + (patchTries === 0 ? BONUS_XP : 0);
   const reported = useRef(false);
+
+  // Keep the run saved while it is in progress; finishing the mission clears it.
+  useEffect(() => {
+    if (stage === 'debrief') return;
+    saveRun(mission.id, { stage, unlocked, patched, picked, auditTries, hintUsed, auditSolved, auditMsg, chosen, patchTries, patchSolved, patchMsg });
+  }, [mission.id, stage, unlocked, patched, picked, auditTries, hintUsed, auditSolved, auditMsg, chosen, patchTries, patchSolved, patchMsg]);
 
   const go = (s: Stage) => {
     const i = STAGES.findIndex((x) => x.id === s);
@@ -58,6 +66,7 @@ export function MissionView({
     setStage(s);
     if (s === 'debrief' && !reported.current) {
       reported.current = true;
+      clearRun(mission.id);
       onComplete(mission.id, earned);
     }
   };
