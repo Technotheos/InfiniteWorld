@@ -6,6 +6,23 @@ const SIZES = [2, 6, 6, 1], NX = [55, 155, 255, 355];
 const ny = (l: number, i: number) => 130 + (i - (SIZES[l] - 1) / 2) * 34;
 type Tab = "story" | "math" | "code";
 
+/** The lab remembers your tab, data set, optimizer and learning rate between visits. */
+const AI_KEY = "iw.ai.backprop";
+const TABS: Tab[] = ["story", "math", "code"], KINDS: DataKind[] = ["circles", "xor", "spiral"], OPTS: Opt[] = ["sgd", "adam"];
+function loadAiSettings(): { tab: Tab; kind: DataKind; opt: Opt; lr: number } {
+  const d = { tab: "story" as Tab, kind: "circles" as DataKind, opt: "adam" as Opt, lr: 0.05 };
+  try {
+    const p = JSON.parse(localStorage.getItem(AI_KEY) ?? "{}") as Record<string, unknown>;
+    return {
+      tab: TABS.includes(p.tab as Tab) ? (p.tab as Tab) : d.tab,
+      kind: KINDS.includes(p.kind as DataKind) ? (p.kind as DataKind) : d.kind,
+      opt: OPTS.includes(p.opt as Opt) ? (p.opt as Opt) : d.opt,
+      lr: typeof p.lr === "number" && p.lr > 0 && p.lr <= 1 ? p.lr : d.lr,
+    };
+  } catch { return d; }
+}
+function saveAiSettings(s: object) { try { localStorage.setItem(AI_KEY, JSON.stringify(s)); } catch { /* private mode */ } }
+
 const CODE = `// the whole of backprop, from scratch (see nn.ts)
 d[L] = a[L] - y;                       // output error
 for (let l = L - 1; l >= 1; l--)       // walk backwards
@@ -20,19 +37,21 @@ w -= lr · m̂ / (√v̂ + 1e-8);`;
 
 export function Backprop() {
   const mascot = useMascot(), mref = useRef(mascot); mref.current = mascot;
-  const [tab, setTab] = useState<Tab>("story");
-  const [kind, setKind] = useState<DataKind>("circles");
-  const [opt, setOpt] = useState<Opt>("adam");
-  const [lr, setLr] = useState(0.05);
+  const [saved] = useState(loadAiSettings);
+  const [tab, setTab] = useState<Tab>(saved.tab);
+  const [kind, setKind] = useState<DataKind>(saved.kind);
+  const [opt, setOpt] = useState<Opt>(saved.opt);
+  const [lr, setLr] = useState(saved.lr);
   const [running, setRunning] = useState(true);
   const [phase, setPhase] = useState<"fwd" | "bwd">("fwd");
   const [sample, setSample] = useState(0);
   const [, setTick] = useState(0);
-  const net = useRef<Net>(makeNet(SIZES)), data = useRef<Pt[]>(makeData("circles")), hist = useRef<number[]>([]), cheered = useRef(false);
+  const net = useRef<Net>(makeNet(SIZES)), data = useRef<Pt[]>(makeData(saved.kind)), hist = useRef<number[]>([]), cheered = useRef(false);
   const cv = useRef<HTMLCanvasElement>(null);
 
   const reset = (k: DataKind = kind) => { net.current = makeNet(SIZES); data.current = makeData(k); hist.current = []; cheered.current = false; setKind(k); setRunning(true); };
 
+  useEffect(() => { saveAiSettings({ tab, kind, opt, lr }); }, [tab, kind, opt, lr]);
   useEffect(() => { mref.current.react("wave", "Welcome to the lab! Watch the loss fall."); }, []);
   useEffect(() => {
     if (!running) return;
