@@ -80,6 +80,7 @@ const (
 	kindOGG  audioKind = "ogg"
 	kindFLAC audioKind = "flac"
 	kindWebM audioKind = "webm"
+	kindM4A  audioKind = "m4a" // song library only (library.go)
 )
 
 // sniffAudio decides what a file really is from its first bytes.
@@ -242,6 +243,8 @@ func demuxerFor(k audioKind) string {
 		return "ogg"
 	case kindFLAC:
 		return "flac"
+	case kindM4A:
+		return "mov"
 	default:
 		return "matroska"
 	}
@@ -279,7 +282,7 @@ func (t studioTools) probe(ctx context.Context, dir, path string, kind audioKind
 		return errStudioBad
 	}
 	s := p.Streams[first]
-	if !allowedCodecs[s.CodecName] {
+	if !allowedCodecs[s.CodecName] && !(kind == kindM4A && (s.CodecName == "aac" || s.CodecName == "alac")) {
 		return errStudioType
 	}
 	if s.SampleRate != "" {
@@ -416,6 +419,9 @@ type studioFiles struct {
 	items map[string]*studioItem
 	bytes map[string]int64
 	count map[string]int
+
+	keepRoom   func(room string) bool // true = the room is saved, keep its audio
+	savedIndex []byte
 }
 
 var studioStore = &studioFiles{items: map[string]*studioItem{}, bytes: map[string]int64{}, count: map[string]int{}}
@@ -446,7 +452,7 @@ func initStudioStorage() error {
 	studioStore.mu.Lock()
 	studioStore.dir, studioStore.tmp = abs, tmp
 	studioStore.mu.Unlock()
-	return nil
+	return studioStore.load()
 }
 
 func (s *studioFiles) tmpFile() (*os.File, error) {
@@ -605,6 +611,9 @@ func (s *studioFiles) sweep(now time.Time) {
 		closedFor := time.Duration(0)
 		if !it.ClosedAt.IsZero() {
 			closedFor = now.Sub(it.ClosedAt)
+		}
+		if s.keepRoom != nil && s.keepRoom(it.Room) {
+			continue
 		}
 		if age > keep || (!it.Published && closedFor > time.Hour) {
 			dead = append(dead, id)
