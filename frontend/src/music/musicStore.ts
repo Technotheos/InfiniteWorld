@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { readTags } from './id3';
+import { getSession } from '../session';
+import { libraryDelete, libraryList, libraryUpload, libraryUrl, type LibSong } from './libraryApi';
 
 /**
  * The music player's brain. One <audio> element for the whole app, so the music keeps playing while you move
@@ -7,6 +9,10 @@ import { readTags } from './id3';
  *
  * Voice rooms tell this module who is talking (see setVoiceActivity, called from useVoice), and it ducks the
  * music while someone speaks.
+ *
+ * Songs you add stay on this device until you press Share. A shared song is uploaded once to the server and shows
+ * up in everybody's "Shared songs" list; each person decides whether to put it in their own playlist. The ones you
+ * picked come back by themselves on your next visit.
  */
 
 export type Repeat = 'off' | 'all' | 'one';
@@ -20,6 +26,15 @@ export interface Track {
   url: string;
   /** Seconds, 0 until the browser has read the file's header. */
   duration: number;
+  /** The original file, kept so it can be shared. Only for songs added from this device. */
+  file?: File;
+  /** Set when the song is in the shared library. */
+  remote?: string;
+  owner?: string;
+  mine?: boolean;
+  /** When the signed link in `url` stops working (ms). */
+  urlExp?: number;
+  sharing?: boolean;
 }
 
 export interface MusicState {
@@ -41,6 +56,9 @@ export interface MusicState {
   error: string | null;
   /** Your microphone is on while music is playing: the one-line notice shows (once per visit). */
   micNotice: boolean;
+  /** Everything on the server that is not yet in your playlist. */
+  library: LibSong[];
+  libraryState: 'idle' | 'loading' | 'ready' | 'failed';
 }
 
 const KEY = 'iw.music.v1';
@@ -79,6 +97,32 @@ function save() {
 /* ------------------------------------------------------------------ state */
 
 const saved = loadSaved();
+/**
+ * Shared songs this person put in their playlist, remembered per account on this device
+ * (a different person signing in on the same browser starts with their own list).
+ */
+const PICKS_KEY = 'iw.music.picks.v1';
+let picked: string[] = [];
+const loadPicks = (user: string): string[] => {
+  try {
+    const all = JSON.parse(window.localStorage.getItem(PICKS_KEY) ?? '{}') as Record<string, unknown>;
+    const mine = all[user];
+    return Array.isArray(mine) ? mine.filter((x): x is string => typeof x === 'string').slice(0, 500) : [];
+  } catch {
+    return [];
+  }
+};
+function savePicks() {
+  const user = getSession()?.username;
+  if (!user) return;
+  try {
+    const all = JSON.parse(window.localStorage.getItem(PICKS_KEY) ?? '{}') as Record<string, unknown>;
+    all[user] = picked;
+    window.localStorage.setItem(PICKS_KEY, JSON.stringify(all));
+  } catch {
+    /* private mode: the picks last until the tab closes */
+  }
+}
 let state: MusicState = {
   tracks: [],
   index: -1,
@@ -93,6 +137,8 @@ let state: MusicState = {
   repeat: saved.repeat,
   error: null,
   micNotice: false,
+  library: [],
+  libraryState: 'idle',
 };
 const listeners = new Set<() => void>();
 
@@ -148,9 +194,9 @@ function el(): HTMLAudioElement {
   return a;
 }
 
-function flashError() {
+function flashError(text = ERROR_TEXT) {
   window.clearTimeout(errorTimer);
-  set({ error: ERROR_TEXT });
+  set({ error: text });
   errorTimer = window.setTimeout(() => set({ error: null }), 4500);
 }
 
@@ -190,8 +236,39 @@ function loadIndex(i: number, autoplay: boolean) {
     return;
   }
   set({ index: i, time: 0, duration: t.duration });
+  if (t.remote && (!t.url || Date.now() > (t.urlExp ?? 0))) {
+    // A shared song's link is signed and expires: get a fresh one, only when it is actually going to play.
+    a.pause();
+    a.removeAttribute('src');
+    if (!autoplay) return;
+    void resolveRemote(t.id).then((ok) => {
+      if (state.tracks[state.index]?.id !== t.id) return; // they moved on while we asked
+      if (!ok) {
+        bad.add(t.id);
+        flashError();
+        set({ tracks: [...state.tracks] });
+        advance(true, true);
+        return;
+      }
+      a.src = state.tracks[state.index]!.url;
+      void a.play().catch(() => undefined);
+    });
+    return;
+  }
   a.src = t.url;
   if (autoplay) void a.play().catch(() => undefined); // a rejected play() also fires 'error' for bad files
+}
+
+async function resolveRemote(trackId: string): Promise<boolean> {
+  const t = state.tracks.find((x) => x.id === trackId);
+  if (!t?.remote) return false;
+  try {
+    const { url, ttl } = await libraryUrl(t.remote);
+    set({ tracks: state.tracks.map((x) => (x.id === trackId ? { ...x, url, urlExp: Date.now() + ttl * 900 } : x)) });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function pickNext(forward: boolean, fromEnded: boolean): number {
@@ -247,6 +324,7 @@ export function addFiles(files: Iterable<File>) {
     cover: '',
     url: URL.createObjectURL(f),
     duration: 0,
+    file: f,
   }));
   const wasEmpty = state.tracks.length === 0;
   set({ tracks: [...state.tracks, ...added] });
@@ -288,8 +366,12 @@ export function removeTrack(id: string) {
   if (i < 0) return;
   const t = state.tracks[i]!;
   const tracks = state.tracks.filter((x) => x.id !== id);
-  URL.revokeObjectURL(t.url);
+  if (t.url.startsWith('blob:')) URL.revokeObjectURL(t.url);
   if (t.cover) URL.revokeObjectURL(t.cover);
+  if (t.remote) {
+    picked = picked.filter((x) => x !== t.remote); // out of MY list; the song stays on the server
+    savePicks();
+  }
   bad.delete(id);
   if (i === state.index) {
     const wasPlaying = state.playing;
@@ -309,6 +391,7 @@ export function playIndex(i: number) {
 export function toggle() {
   if (state.index < 0) return;
   const a = el();
+  if (!a.getAttribute('src')) return loadIndex(state.index, true); // a shared song that has not been fetched yet
   if (a.paused) void a.play().catch(() => undefined);
   else a.pause();
 }
@@ -395,3 +478,107 @@ function maybeMicNotice() {
 
 export const dismissMicNotice = () => set({ micNotice: false });
 export const isBad = (id: string) => bad.has(id);
+
+/* ------------------------------------------------------------------ the shared library */
+
+const rowToTrack = (s: LibSong): Track => ({
+  id: `t${nextId++}`,
+  title: s.title,
+  artist: s.artist,
+  cover: '',
+  url: '',
+  duration: s.dur_ms / 1000,
+  remote: s.id,
+  owner: s.owner,
+  mine: s.mine,
+});
+
+/** Fetches the server's song list, and puts back the songs this person picked on an earlier visit. */
+export async function refreshLibrary() {
+  if (state.libraryState === 'loading') return;
+  set({ libraryState: 'loading' });
+  picked = loadPicks(getSession()?.username ?? '');
+  let songs: LibSong[];
+  try {
+    songs = await libraryList();
+  } catch {
+    set({ libraryState: 'failed' });
+    return;
+  }
+  const have = new Set(state.tracks.map((t) => t.remote).filter(Boolean));
+  const ids = new Set(songs.map((s) => s.id));
+  const before = picked.length;
+  picked = picked.filter((id) => ids.has(id)); // somebody removed it
+  if (picked.length !== before) savePicks();
+  const back = songs.filter((s) => picked.includes(s.id) && !have.has(s.id)).map(rowToTrack);
+  // Songs that vanished from the server leave the playlist too (unless this device still holds the file).
+  const kept = state.tracks.filter((t) => !t.remote || ids.has(t.remote) || t.file);
+  const wasEmpty = kept.length === 0;
+  set({ tracks: [...kept, ...back], library: songs, libraryState: 'ready' });
+  if (wasEmpty && back.length) loadIndex(0, false);
+  else if (kept.length !== state.tracks.length) set({ index: Math.min(state.index, state.tracks.length - 1) });
+}
+
+/** Put a shared song in my playlist. */
+export function addFromLibrary(songId: string) {
+  const s = state.library.find((x) => x.id === songId);
+  if (!s || state.tracks.some((t) => t.remote === songId)) return;
+  picked = [...picked, songId];
+  savePicks();
+  const wasEmpty = state.tracks.length === 0;
+  set({ tracks: [...state.tracks, rowToTrack(s)] });
+  if (wasEmpty) loadIndex(0, true);
+}
+
+/** Upload one of my local songs so everybody can see it. It stays in my playlist. */
+export async function shareTrack(trackId: string) {
+  const t = state.tracks.find((x) => x.id === trackId);
+  if (!t?.file || t.remote || t.sharing) return;
+  const patch = (p: Partial<Track>) => set({ tracks: state.tracks.map((x) => (x.id === trackId ? { ...x, ...p } : x)) });
+  patch({ sharing: true });
+  try {
+    const song = await libraryUpload(t.file, t.title, t.artist);
+    picked = picked.includes(song.id) ? picked : [...picked, song.id];
+    savePicks();
+    patch({ sharing: false, remote: song.id, owner: song.owner, mine: true, urlExp: Number.MAX_SAFE_INTEGER });
+    set({ library: [...state.library.filter((x) => x.id !== song.id), song] });
+  } catch (e) {
+    patch({ sharing: false });
+    flashError((e as Error).message || "Couldn't share this song");
+  }
+}
+
+export const shareAll = async () => {
+  for (const t of state.tracks.filter((x) => x.file && !x.remote)) await shareTrack(t.id);
+};
+
+/** Take one of MY songs off the server for everybody. */
+export async function deleteShared(songId: string) {
+  try {
+    await libraryDelete(songId);
+  } catch (e) {
+    flashError((e as Error).message || "Couldn't remove this song");
+    return;
+  }
+  picked = picked.filter((x) => x !== songId);
+  savePicks();
+  // A copy of the file on this device keeps playing as a private song.
+  set({
+    library: state.library.filter((x) => x.id !== songId),
+    tracks: state.tracks.filter((t) => t.remote !== songId || t.file).map((t) => (t.remote === songId ? { ...t, remote: undefined, owner: undefined, mine: undefined, urlExp: undefined } : t)),
+  });
+}
+
+/** Called when somebody signs out: their picks are not the next person's playlist. */
+export function resetLibrary() {
+  const keep = state.tracks.filter((t) => !t.remote || t.file);
+  if (keep.length !== state.tracks.length) {
+    const cur = state.tracks[state.index];
+    const idx = cur ? keep.findIndex((t) => t.id === cur.id) : -1;
+    set({ tracks: keep });
+    if (idx < 0) loadIndex(keep.length ? 0 : -1, false);
+    else set({ index: idx });
+  }
+  picked = []; // only in memory: they come back when this person signs in again
+  set({ library: [], libraryState: 'idle' });
+}
