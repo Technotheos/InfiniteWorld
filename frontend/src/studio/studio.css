@@ -295,3 +295,11 @@
 .sp-sends > summary { cursor: pointer; font-size: .82rem; color: #cfc9db; }
 .sp-sendtable { border-collapse: collapse; margin-top: .4rem; font-size: .78rem; }
 .sp-sendtable th, .sp-sendtable td { padding: .15rem .8rem .15rem 0; text-align: left; font-weight: 400; }
+
+/* saved studios in the lobby */
+.sp-saved { display: grid; gap: 8px; margin: 4px 0 8px; }
+.sp-saved h2 { font-size: 14px; margin: 0; letter-spacing: 0.08em; text-transform: uppercase; }
+.sp-saved-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.sp-saved-row .sp-btn:first-child { flex: 1 1 14rem; text-align: left; }
+.sp-saved-row small { opacity: 0.65; }
+.sp-btn.danger { border-color: #ff5d4a; color: #ff5d4a; }
