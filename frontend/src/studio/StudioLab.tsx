@@ -3,7 +3,7 @@ import { Starfield } from '../components/Starfield';
 import { loadPrefs } from '../hooks/usePrefs';
 import { Deck } from './Deck';
 import { CODE_RE } from '../router/routes';
-import { createStudio, quickStudio, studioInvites, type Invite } from './studioApi';
+import { createStudio, forgetStudio, myStudios, quickStudio, studioInvites, type Invite, type SavedStudio } from './studioApi';
 import './studio.css';
 import './console.css';
 
@@ -30,11 +30,14 @@ export function StudioLab({ onExit, onAuthExpired, initialCode, code: codeProp, 
   const [err, setErr] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const [invites, setInvites] = useState<Invite[]>([]);
+  const [mine, setMine] = useState<SavedStudio[]>([]);
+  const [asking, setAsking] = useState<string | null>(null);
 
   useEffect(() => {
     if (code) return;
     let live = true;
     studioInvites().then((i) => live && setInvites(i)).catch(() => undefined);
+    myStudios().then((m) => live && setMine(m)).catch(() => undefined);
     return () => void (live = false);
   }, [code]);
 
@@ -67,6 +70,31 @@ export function StudioLab({ onExit, onAuthExpired, initialCode, code: codeProp, 
             {i.from} invited you to a private session
           </button>
         ))}
+        {mine.length > 0 && (
+          <div className="sp-saved" aria-label="Your saved studios">
+            <h2>Your studios</h2>
+            <p className="sp-sub">Kept for you, with everything in them, until you delete them.</p>
+            {mine.map((s) => (
+              <div key={s.code} className="sp-saved-row">
+                <button type="button" className="sp-btn" disabled={busy} onClick={() => setCode(s.code)}>
+                  Open {s.private ? 'private' : 'public'} studio · {s.bpm} BPM · {s.notes} notes · {s.takes} {s.takes === 1 ? 'take' : 'takes'}
+                  <small> · {new Date(s.updated).toLocaleString()}</small>
+                </button>
+                {asking === s.code ? (
+                  <>
+                    <button type="button" className="sp-btn danger" disabled={busy} onClick={() => void (async () => {
+                      setBusy(true);
+                      try { await forgetStudio(s.code); setMine((m) => m.filter((x) => x.code !== s.code)); } catch (e) { setErr((e as Error).message); } finally { setBusy(false); setAsking(null); }
+                    })()}>Delete for good</button>
+                    <button type="button" className="sp-btn" onClick={() => setAsking(null)}>Keep</button>
+                  </>
+                ) : (
+                  <button type="button" className="sp-btn" aria-label={`Delete studio ${s.code}`} onClick={() => setAsking(s.code)}>Delete</button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
         <button type="button" className="sp-btn big" disabled={busy} onClick={() => void go(quickStudio)}>Quick join</button>
         <div className="sp-rec-row">
           <button type="button" className="sp-btn" disabled={busy} onClick={() => void go(() => createStudio(false))}>New public studio</button>
