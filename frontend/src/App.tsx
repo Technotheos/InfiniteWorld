@@ -24,6 +24,7 @@ import { AuthExpiredError, avatarUrl, getMe } from './components/profileApi';
 import { SocialProvider, useSocial } from './social/SocialContext';
 import { Ambient } from './sound';
 import { MusicPlayer } from './music/MusicPlayer';
+import { startLabSync, stopLabSync } from './labSync';
 import { clearSession, getSession, logoutRemote, refreshSession, setSession, subscribe, type Session } from './session';
 import { RouterProvider, useRouter, paths, isPublicRoute, rememberIntent, takeIntent, clearIntent, readNextParam, type ChatRoom as ChatRoomId } from './router';
 
@@ -68,6 +69,21 @@ function AppInner() {
   const caseFromMap = useRef(false);
 
   useEffect(() => subscribe(setSessionState), []);
+
+  // Lab progress follows the account: pulled before any lab reads its storage, pushed as it changes.
+  const [labsFor, setLabsFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!username) {
+      stopLabSync();
+      setLabsFor(null);
+      return;
+    }
+    let live = true;
+    void startLabSync(username).then(() => live && setLabsFor(username));
+    return () => {
+      live = false;
+    };
+  }, [username]);
 
   // The "Join" shortcut on friends and profile cards opens the room's own address.
   const { setJoinHandler } = useSocial();
@@ -185,6 +201,15 @@ function AppInner() {
         }}
         onSwitchToSignup={() => navigate(paths.signup())}
       />
+    );
+  }
+
+  // Hold the page for a moment (a few seconds at most) until this account's saved progress has arrived.
+  if (labsFor !== username) {
+    return (
+      <div className="min-h-screen bg-[#06050b] grid place-items-center" aria-busy="true" aria-label="Loading your progress">
+        <Logo size={64} animated />
+      </div>
     );
   }
 
