@@ -156,3 +156,34 @@ func TestLabKeysAreAllowlisted(t *testing.T) {
 		}
 	}
 }
+
+func TestLibraryCoverIsReencoded(t *testing.T) {
+	ff, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("no ffmpeg")
+	}
+	t.Setenv("STUDIO_AV", "off")
+	t.Setenv("STUDIO_NETNS", "off")
+	t.Setenv("STUDIO_DATA_DIR", t.TempDir())
+	if err := initStudioStorage(); err != nil {
+		t.Fatal(err)
+	}
+	initStudioTools()
+	dir := t.TempDir()
+	l, _ := openSongLibrary(dir)
+	png := filepath.Join(dir, "c.png")
+	if out, err := exec.Command(ff, "-v", "error", "-f", "lavfi", "-i", "color=red:s=900x900", "-frames:v", "1", png).CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
+	}
+	b, _ := os.ReadFile(png)
+	if !l.storeCover(context.Background(), "abc", b) {
+		t.Fatal("png cover rejected")
+	}
+	got, _ := os.ReadFile(l.coverPath("abc"))
+	if len(got) < 3 || got[0] != 0xFF || got[1] != 0xD8 {
+		t.Fatal("stored cover is not a JPEG we made")
+	}
+	if l.storeCover(context.Background(), "bad", []byte("<svg onload=alert(1)>")) {
+		t.Fatal("non-image accepted")
+	}
+}
