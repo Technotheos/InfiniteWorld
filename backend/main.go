@@ -81,6 +81,12 @@ func main() {
 	if err := studio.Register(mux); err != nil {
 		log.Fatalf("studio: %v", err)
 	}
+	if err := registerLibrary(mux); err != nil { // shared songs (library.go)
+		log.Fatalf("song library: %v", err)
+	}
+	if err := registerLabSync(mux); err != nil { // lab progress per account (labsync.go)
+		log.Fatalf("lab progress: %v", err)
+	}
 	(&linkHub{games: hub, studios: studio}).Register(mux) // invitations (links.go)
 	mux.HandleFunc("/og/", ShareHandler)                  // link previews for crawlers (share.go)
 	addr := os.Getenv("ADDR")
@@ -135,6 +141,7 @@ func main() {
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("shutdown error: %v", err)
 	}
+	studio.saveAll() // keep the last few seconds of studio work
 	stopWriter()
 	select {
 	case <-writerDone:
