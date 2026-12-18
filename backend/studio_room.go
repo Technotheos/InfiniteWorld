@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -187,6 +188,13 @@ type studioRoom struct {
 	takes    []string // item ids, oldest first
 	chat     []studioChat
 	chatSeq  int
+
+	// saved sessions (studio_persist.go)
+	owner    string // who created it; "" when saving is off
+	touched  bool   // somebody worked in it, so it is worth keeping
+	restored bool   // woken from disk and the owner has not come back yet
+	saved    []byte // the last snapshot written
+	asleep   atomic.Bool
 
 	closed     bool
 	emptySince time.Time
@@ -483,13 +491,14 @@ func (r *studioRoom) mayJoinLocked(name string, isFriendOfHost func() bool) erro
 	if r.closed {
 		return errStudioClosed
 	}
-	if r.banned[name] {
+	isOwner := r.owner != "" && name == r.owner
+	if r.banned[name] && !isOwner {
 		return errors.New("you were removed from this studio")
 	}
 	if m := r.members[name]; m != nil {
 		return nil // already aboard (a reconnect): the rules applied when they first came in
 	}
-	if name == r.host {
+	if name == r.host || isOwner {
 		return nil
 	}
 	_, invited := r.invited[name]
@@ -538,6 +547,12 @@ func (r *studioRoom) join(c *studioClient, isFriendOfHost func() bool) error {
 		r.members[c.name] = m
 		r.order = append(r.order, c.name)
 		delete(r.invited, c.name)
+	}
+	if r.restored && c.name == r.owner {
+		if h := r.members[r.host]; h != nil && h != m {
+			h.role = roleProducer
+		}
+		m.role, r.host, r.restored = roleHost, c.name, false
 	}
 	if m.client != nil && m.client != c {
 		old := m.client
@@ -627,6 +642,14 @@ func (r *studioRoom) handle(c *studioClient, msg ClientMsg) {
 	now := time.Now()
 	nowMs := now.UnixMilli()
 	p := msg.Payload
+
+	switch msg.Type {
+	case "ping", "voice", "rtc", "rec":
+	default:
+		if r.isProducer(m) {
+			r.touched = true
+		}
+	}
 
 	switch msg.Type {
 	case "ping":
@@ -1126,6 +1149,7 @@ func (r *studioRoom) landed(it *studioItem) {
 	}
 	studioStore.mu.Unlock()
 	r.takes = append(r.takes, it.ID)
+	r.touched = true
 	if cur, ok := studioStore.view(it.ID); ok {
 		r.broadcastLocked("take", r.takeViewLocked(cur))
 	}
@@ -1186,6 +1210,9 @@ func (r *studioRoom) shutdownLocked(msg string) {
 		return
 	}
 	r.closed = true
+	if p := r.hub.roomFile(r.code); p != "" {
+		_ = os.Remove(p) // closed on purpose: do not bring it back
+	}
 	r.broadcastLocked("closing", map[string]string{"message": msg})
 	for _, m := range r.members {
 		if m.client != nil {
@@ -1196,7 +1223,7 @@ func (r *studioRoom) shutdownLocked(msg string) {
 	r.live.Store(0)
 	r.producers.Store(0)
 	studioStore.markRoomClosed(r.code)
-	go r.hub.forget(r.code)
+	go r.hub.forgetRoom(r)
 }
 
 // tick does the housekeeping: stuck recording flags, absent host, idle rooms.
@@ -1249,6 +1276,10 @@ func (r *studioRoom) tick(now time.Time) {
 			grace = studioHeldGrace
 		}
 		if now.Sub(r.emptySince) > grace {
+			if r.touched && r.hub.saveDir != "" {
+				r.sleepLocked()
+				return
+			}
 			r.shutdownLocked("The studio was empty for too long.")
 			return
 		}
