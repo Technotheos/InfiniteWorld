@@ -95,6 +95,13 @@ export function useStudio(code: string, onAuthExpired: () => void) {
         ticket = await studioTicket(code); // the room rules are checked here, before any socket exists
       } catch (e) {
         if (stopped) return;
+        // The server is restarting or the network blinked: keep trying, as the socket itself does.
+        if (e instanceof TypeError && retries < MAX_RETRIES) {
+          retries += 1;
+          setStatus('reconnecting');
+          timer = window.setTimeout(() => void connect(), Math.min(4000, 400 * 2 ** retries));
+          return;
+        }
         setStatus('closed');
         setCloseReason((e as Error).message || 'Could not enter this studio.');
         return;
