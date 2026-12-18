@@ -80,7 +80,7 @@ export const CHARS: Record<CharId, Char> = {
         "Plot twist: I was the thunder all along.",
         "Everything's better with a little zap.",
       ],
-      poke: ["wata ryh al9lawi!", "Ryh asahbi! rah fia daw!", "rah kandrb… bl electricity.", "3ndak tshocka! wahd lmra 9asni lma, otfrg3at dar"],
+      poke: ["wata ryh al9lawi!", "Ryh asahbi! rah fia daw!", "ryh, rah kandrb… bl electricity.", "3ndak tshocka! wahd lmra 9asni lma, otfrg3at dar"],
       giggle: ["Hahaha! Kantfla chi mrat! ..Bsh Ola la?", "Three pokes? Safi ana mchargi db!", "Chd Ydik 3ndk, kadir lia Hrr!"],
       dizzy: ["Dwkhtina Alhbss…", "Tkhrb9o lia L2ar9am, wakha hakak diha frask…", "Dnya kadoor, what the fuck…"],
       egg: "Alright, alright! Secret: I'm scared of thunder. Don't tell the clouds. ⚡",
