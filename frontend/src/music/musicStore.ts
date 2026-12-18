@@ -57,6 +57,7 @@ export interface MusicState {
   /** Your microphone is on while music is playing: the one-line notice shows (once per visit). */
   micNotice: boolean;
   /** Everything on the server that is not yet in your playlist. */
+  autoShare: boolean;
   library: LibSong[];
   libraryState: 'idle' | 'loading' | 'ready' | 'failed';
 }
@@ -101,27 +102,50 @@ const saved = loadSaved();
  * Shared songs this person put in their playlist, remembered per account on this device
  * (a different person signing in on the same browser starts with their own list).
  */
-const PICKS_KEY = 'iw.music.picks.v1';
+const PICKS_KEY = 'iw.music.picks.v2';
 let picked: string[] = [];
-const loadPicks = (user: string): string[] => {
+/** Library songs this account has already been offered, so a song removed from the playlist stays removed. */
+let seen: string[] = [];
+const strs = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 1000) : []);
+function loadPicks(user: string) {
   try {
-    const all = JSON.parse(window.localStorage.getItem(PICKS_KEY) ?? '{}') as Record<string, unknown>;
-    const mine = all[user];
-    return Array.isArray(mine) ? mine.filter((x): x is string => typeof x === 'string').slice(0, 500) : [];
+    const all = JSON.parse(window.localStorage.getItem(PICKS_KEY) ?? '{}') as Record<string, { picked?: unknown; seen?: unknown }>;
+    picked = strs(all[user]?.picked);
+    seen = strs(all[user]?.seen);
   } catch {
-    return [];
+    picked = [];
+    seen = [];
   }
-};
+}
 function savePicks() {
   const user = getSession()?.username;
   if (!user) return;
   try {
     const all = JSON.parse(window.localStorage.getItem(PICKS_KEY) ?? '{}') as Record<string, unknown>;
-    all[user] = picked;
+    all[user] = { picked, seen };
     window.localStorage.setItem(PICKS_KEY, JSON.stringify(all));
   } catch {
     /* private mode: the picks last until the tab closes */
   }
+}
+
+/** Songs you add are uploaded for everybody by default; this is the switch. Kept on this device. */
+const SHARE_KEY = 'iw.music.autoshare';
+let autoShare = (() => {
+  try {
+    return window.localStorage.getItem(SHARE_KEY) !== '0';
+  } catch {
+    return true;
+  }
+})();
+export function setAutoShare(on: boolean) {
+  autoShare = on;
+  try {
+    window.localStorage.setItem(SHARE_KEY, on ? '1' : '0');
+  } catch {
+    /* private mode */
+  }
+  set({ autoShare: on });
 }
 let state: MusicState = {
   tracks: [],
@@ -137,6 +161,7 @@ let state: MusicState = {
   repeat: saved.repeat,
   error: null,
   micNotice: false,
+  autoShare,
   library: [],
   libraryState: 'idle',
 };
@@ -343,6 +368,9 @@ export function addFiles(files: Iterable<File>) {
           x.id === id ? { ...x, title: tags.title || x.title, artist: tags.artist || '', cover } : x,
         ),
       });
+    }).catch(() => undefined).then(() => {
+      // Upload it so it is kept on the server (title and artist are known by now). Signed-out, or switched off: stays local.
+      if (autoShare && getSession()) void shareTrack(id);
     });
   });
   // Read each file's length in the background, so the playlist can show durations.
@@ -497,7 +525,7 @@ const rowToTrack = (s: LibSong): Track => ({
 export async function refreshLibrary() {
   if (state.libraryState === 'loading') return;
   set({ libraryState: 'loading' });
-  picked = loadPicks(getSession()?.username ?? '');
+  loadPicks(getSession()?.username ?? '');
   let songs: LibSong[];
   try {
     songs = await libraryList();
@@ -510,6 +538,10 @@ export async function refreshLibrary() {
   const before = picked.length;
   picked = picked.filter((id) => ids.has(id)); // somebody removed it
   if (picked.length !== before) savePicks();
+  // Songs I uploaded (from any device) belong in my playlist here too, the first time this device sees them.
+  for (const song of songs) if (song.mine && !seen.includes(song.id) && !picked.includes(song.id)) picked.push(song.id);
+  seen = songs.map((x) => x.id);
+  savePicks();
   const back = songs.filter((s) => picked.includes(s.id) && !have.has(s.id)).map(rowToTrack);
   // Songs that vanished from the server leave the playlist too (unless this device still holds the file).
   const kept = state.tracks.filter((t) => !t.remote || ids.has(t.remote) || t.file);
