@@ -256,7 +256,7 @@ re-validated, environment proxies are ignored, and responses are capped at 1 MiB
   storage, a token in a URL, or token logging) appears in `src/`. Run it by hand or wire it into CI.
 - **Content-Security-Policy** is injected into the production build: `script-src 'self'` (no inline or third-party
   scripts), `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, and `connect-src` and `img-src` limited to
-  your API. The studio adds only `media-src blob:` and `worker-src blob:`. Scripts from anywhere else, and inline
+  your API. The studio adds only `media-src blob:` (and the API origin, so the shared song library can stream) and `worker-src blob:`. Scripts from anywhere else, and inline
   script injection, are blocked by the browser.
 - **Welcome tour:** it reuses `/api/signup` and `/api/login`, so every server rule and rate limit is unchanged. It keeps the
   session token in memory only, and the only things it writes to `localStorage` are non-secret choices (interests, motion
