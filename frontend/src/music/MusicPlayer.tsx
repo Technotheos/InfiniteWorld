@@ -6,7 +6,7 @@ import {
 import { FOCUS } from '../game/chain-lab/ui';
 import {
   addFiles, addFromLibrary, cycleRepeat, deleteShared, dismissMicNotice, isBad, next, playIndex, prev, refreshLibrary, removeTrack,
-  resetLibrary, seek, setVolume, shareAll, shareTrack, toggle, toggleMute, toggleShuffle, useMusic, type Track,
+  resetLibrary, seek, setAutoShare, setVolume, shareAll, shareTrack, toggle, toggleMute, toggleShuffle, useMusic, type Track,
 } from './musicStore';
 import { useMusicSlot } from './musicSlot';
 import { subscribe as onSession, getSession } from '../session';
@@ -374,6 +374,10 @@ export function MusicPlayer() {
               );
             })()}
 
+            <label className="mt-2 flex cursor-pointer items-start gap-2 text-[11px] text-[#a49fb0]">
+              <input type="checkbox" checked={m.autoShare} onChange={(e) => setAutoShare(e.target.checked)} className="mt-0.5 accent-[#3ea6ff]" />
+              <span>Keep songs I add on the server and share them with everyone signed in (so they are here on every device). Only add music you may share.</span>
+            </label>
             <button
               type="button"
               onClick={pick}
