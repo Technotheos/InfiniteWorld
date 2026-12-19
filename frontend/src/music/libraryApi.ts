@@ -9,6 +9,8 @@ export interface LibSong {
   owner: string;
   dur_ms: number;
   mine: boolean;
+  /** Signed link to the cover picture, when the song has one. */
+  cover?: string;
 }
 
 async function call<T>(path: string, form?: Record<string, string>): Promise<T> {
@@ -37,12 +39,16 @@ export async function libraryUrl(id: string): Promise<{ url: string; ttl: number
 export const libraryDelete = (id: string) => call<{ ok: boolean }>('/api/library/delete', { id });
 
 /** Upload with the browser's own tag data as title and artist. Fields first, the file last. */
-export function libraryUpload(file: File, title: string, artist: string): Promise<LibSong> {
+/** Absolute address for the picture of a song (empty when it has none). */
+export const coverUrl = (s: LibSong): string => (s.cover ? `${API_URL}${s.cover}` : '');
+
+export function libraryUpload(file: File, title: string, artist: string, cover?: Blob): Promise<LibSong> {
   return new Promise((resolve, reject) => {
     const fd = new FormData();
     fd.append('title', title);
     fd.append('artist', artist);
     fd.append('declare', '1');
+    if (cover && cover.size <= 2 << 20) fd.append('cover', cover, 'cover'); // before the file: the server reads fields first
     fd.append('file', file, 'song');
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `${API_URL}/api/library/upload`);
