@@ -9,6 +9,7 @@ import {
   resetLibrary, seek, setAutoShare, setVolume, shareAll, shareTrack, toggle, toggleMute, toggleShuffle, useMusic, type Track,
 } from './musicStore';
 import { useMusicSlot } from './musicSlot';
+import { coverUrl } from './libraryApi';
 import { subscribe as onSession, getSession } from '../session';
 import './music.css';
  
@@ -354,6 +355,7 @@ export function MusicPlayer() {
                   <ul className="mp-scroll mt-1 max-h-[140px] overflow-y-auto" aria-label="Shared songs">
                     {more.map((x) => (
                       <li key={x.id} className="flex items-center gap-1 rounded-lg hover:bg-white/5">
+                        {x.cover && <img src={coverUrl(x)} alt="" loading="lazy" className="ml-1 h-8 w-8 shrink-0 rounded object-cover" />}
                         <div className="min-w-0 flex-1 px-2 py-1.5">
                           <div className="truncate text-[12px] text-[#cfc9bb]" title={x.title}>{x.title}</div>
                           <div className="truncate font-mono text-[9px] uppercase tracking-[0.14em] text-[#a49fb0]">{x.artist ? `${x.artist} · ` : ''}by {x.owner}</div>
