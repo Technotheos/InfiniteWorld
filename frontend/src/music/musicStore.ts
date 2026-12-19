@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { readTags } from './id3';
 import { getSession } from '../session';
-import { libraryDelete, libraryList, libraryUpload, libraryUrl, type LibSong } from './libraryApi';
+import { coverUrl, libraryDelete, libraryList, libraryUpload, libraryUrl, type LibSong } from './libraryApi';
 
 /**
  * The music player's brain. One <audio> element for the whole app, so the music keeps playing while you move
@@ -28,6 +28,7 @@ export interface Track {
   duration: number;
   /** The original file, kept so it can be shared. Only for songs added from this device. */
   file?: File;
+  coverBlob?: Blob;
   /** Set when the song is in the shared library. */
   remote?: string;
   owner?: string;
@@ -365,7 +366,7 @@ export function addFiles(files: Iterable<File>) {
       }
       set({
         tracks: state.tracks.map((x) =>
-          x.id === id ? { ...x, title: tags.title || x.title, artist: tags.artist || '', cover } : x,
+          x.id === id ? { ...x, title: tags.title || x.title, artist: tags.artist || '', cover, coverBlob: tags.cover ?? undefined } : x,
         ),
       });
     }).catch(() => undefined).then(() => {
@@ -513,7 +514,7 @@ const rowToTrack = (s: LibSong): Track => ({
   id: `t${nextId++}`,
   title: s.title,
   artist: s.artist,
-  cover: '',
+  cover: coverUrl(s),
   url: '',
   duration: s.dur_ms / 1000,
   remote: s.id,
@@ -546,7 +547,10 @@ export async function refreshLibrary() {
   // Songs that vanished from the server leave the playlist too (unless this device still holds the file).
   const kept = state.tracks.filter((t) => !t.remote || ids.has(t.remote) || t.file);
   const wasEmpty = kept.length === 0;
-  set({ tracks: [...kept, ...back], library: songs, libraryState: 'ready' });
+  // Fresh picture links (they are signed and expire) for shared songs already in the playlist.
+  const pic = new Map(songs.map((x) => [x.id, coverUrl(x)]));
+  const refreshed = kept.map((t) => (t.remote && !t.file && pic.get(t.remote) ? { ...t, cover: pic.get(t.remote)! } : t));
+  set({ tracks: [...refreshed, ...back], library: songs, libraryState: 'ready' });
   if (wasEmpty && back.length) loadIndex(0, false);
   else if (kept.length !== state.tracks.length) set({ index: Math.min(state.index, state.tracks.length - 1) });
 }
@@ -569,7 +573,7 @@ export async function shareTrack(trackId: string) {
   const patch = (p: Partial<Track>) => set({ tracks: state.tracks.map((x) => (x.id === trackId ? { ...x, ...p } : x)) });
   patch({ sharing: true });
   try {
-    const song = await libraryUpload(t.file, t.title, t.artist);
+    const song = await libraryUpload(t.file, t.title, t.artist, t.coverBlob);
     picked = picked.includes(song.id) ? picked : [...picked, song.id];
     savePicks();
     patch({ sharing: false, remote: song.id, owner: song.owner, mine: true, urlExp: Number.MAX_SAFE_INTEGER });
