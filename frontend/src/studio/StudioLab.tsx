@@ -6,6 +6,8 @@ import { CODE_RE } from '../router/routes';
 import { createStudio, forgetStudio, myStudios, quickStudio, studioInvites, type Invite, type SavedStudio } from './studioApi';
 import './studio.css';
 import './console.css';
+import './scifi.css';
+import './daw/daw.css';
 
 interface Props {
   onExit: () => void;
