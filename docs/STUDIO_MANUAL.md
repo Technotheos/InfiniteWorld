@@ -144,7 +144,7 @@ Reverb makes a sound feel like it is in a big room. Echo (delay) repeats it. The
 
 *The DAW layer: browse and hot-swap sounds, jam on your keyboard, shape the master and catch happy accidents.*
 
-Everything in the Rig is **yours alone**, like Solo. It changes what you hear and what your own export renders, never the room's mix. Press **Board the deck** first: sound cannot start before a click.
+Everything in the Rig is **yours alone**, like Solo. It changes what you hear and what your own export renders, never the room's mix. The Rig remembers its settings **on this device**: your Rack, favourites, synth knobs, octave and repeat, the sounds you swapped in each room, and your imported audio. Press **Board the deck** first: sound cannot start before a click.
 
 The Rig has five tabs: **Sounds**, **Jam**, **Rack**, **Signal** and **Logger**. Press **Arm keys** to let the computer keyboard play notes and run hot-swap. It is off by default so typing in chat is never hijacked, and **Esc** never needs it for anything else.
 
@@ -155,7 +155,7 @@ The Rig has five tabs: **Sounds**, **Jam**, **Rack**, **Signal** and **Logger**.
 3. **Step through sounds while the loop plays.** Press **↑** and **↓** (or **‹** and **›**). Each sound is on the track straight away, with a tiny fade so there are no clicks.
 4. **Keep or revert.** **Enter** or **Keep** keeps it. **Esc** or **Revert** puts the old sound back. **Back to room kit** returns the track to the room's own kit sound.
 
-**≈** finds sounds that are acoustically similar to one you like. **★** marks favourites, which are remembered on this device. **＋ Import audio** (or drop files) adds your own sounds. They are analysed in your browser, are never uploaded, last until you close the tab, and are limited to 30 seconds and 25 MB each. **Roll kit** picks a mood and gives every drum track a fresh sound. Tick **also replace room beat** only if you want it to overwrite the room's drum rows with a seed pattern.
+**≈** finds sounds that are acoustically similar to one you like. **★** marks favourites, which are remembered on this device. **＋ Import audio** (or drop files) adds your own sounds. They are analysed in your browser and never uploaded. They are saved on this device (up to 48 sounds, 120 MB and 300 seconds in total) and come back next visit. **✕** removes one and **Remove all imports** clears them. Each file is limited to 30 seconds and 25 MB. Anyone using this browser profile can see them. **Roll kit** picks a mood and gives every drum track a fresh sound. Tick **also replace room beat** only if you want it to overwrite the room's drum rows with a seed pattern.
 
 **Jam.** With keys armed, **A S D F G H J K L** are the white keys and **W E T Y U O P** the black ones, by physical position so it works on any keyboard layout. **Z** and **X** change octave, **C** and **V** change velocity. If **Key lock** is on in the Piano Roll, every note snaps into the room's key. The **Macro synth** has six knobs: **Shape**, **Cutoff**, **Resonance**, **Env** (pluck to pad), **Drive** and **Space** (the shared reverb). **NOTE REPEAT** retriggers a held key on the room's clock at 1/4 to 1/32.
 
