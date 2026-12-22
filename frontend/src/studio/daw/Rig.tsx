@@ -18,7 +18,8 @@ import { SignalPanel } from './SignalPanel';
 import { SoundBrowser, type Row } from './SoundBrowser';
 import { emptyQuery, filterSounds, rollKit, type Query } from './soundQuery';
 import { MacroSynth } from './synth';
-import { DEFAULT_MACROS, type Macros } from './synthMap';
+import { loadHeldRaw, loadPrefs, sanitizeHeld, saveHeld, savePrefs } from './prefs';
+import { type Macros } from './synthMap';
 
 type Tab = 'sounds' | 'jam' | 'rack' | 'signal' | 'logger';
 const TABS: { id: Tab; label: string }[] = [
@@ -31,6 +32,8 @@ const TABS: { id: Tab; label: string }[] = [
 const TONAL: string[] = ['pluck', 'keys', 'lead', 'pad', 'bass', '808'];
 
 interface Props {
+  /** the room code: swapped sounds are remembered per room */
+  roomCode: string;
   boarded: boolean;
   engine: Engine;
   bpm: number;
@@ -46,8 +49,9 @@ interface Props {
 
 /** Rig: the DAW layer of the studio. A sound browser with hot-swap, a playable synth, an effects rack, the signal map and an audio logger. */
 export function Rig(props: Props) {
-  const { boarded, engine, bpm, clock, roomKey, isHost, canEdit, playing, grid, send, animate } = props;
-  const [tab, setTab] = useState<Tab>('sounds');
+  const { roomCode, boarded, engine, bpm, clock, roomKey, isHost, canEdit, playing, grid, send, animate } = props;
+  const [p0] = useState(loadPrefs); // what this device remembered from last time
+  const [tab, setTab] = useState<Tab>(p0.tab);
   const [armed, setArmed] = useState(false);
   const [live, setLive] = useState<RigLive | null>(getLive());
   const [err, setErr] = useState('');
@@ -57,17 +61,17 @@ export function Rig(props: Props) {
   const [similarId, setSimilarId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hs, setHs] = useState<H.HotSwapState>(H.initial);
-  const [target, setTargetState] = useState(0);
-  const [cueVol, setCueVol] = useState(0.8);
-  const [autoKey, setAutoKey] = useState(true);
+  const [target, setTargetState] = useState(p0.target);
+  const [cueVol, setCueVol] = useState(p0.cueVol);
+  const [autoKey, setAutoKey] = useState(p0.autoKey);
   const [rollNote, setRollNote] = useState<string | null>(null);
   const [rollPattern, setRollPattern] = useState(false);
 
-  const [macros, setMacros] = useState<Macros>(DEFAULT_MACROS);
-  const [octave, setOctave] = useState(4);
-  const [velocity, setVelocity] = useState(100);
-  const [repeat, setRepeat] = useState(false);
-  const [div, setDiv] = useState('1/16');
+  const [macros, setMacros] = useState<Macros>(p0.macros);
+  const [octave, setOctave] = useState(p0.octave);
+  const [velocity, setVelocity] = useState(p0.velocity);
+  const [repeat, setRepeat] = useState(p0.repeat);
+  const [div, setDiv] = useState(p0.div);
   const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
 
   const aud = useRef<Auditioner | null>(null);
@@ -93,6 +97,36 @@ export function Rig(props: Props) {
   }, [live]);
   useEffect(() => aud.current?.setVolume(cueVol), [cueVol, live]);
   useEffect(() => () => { synth.current?.dispose(); window.clearInterval(starterTimer.current); }, []);
+
+  /* ---- remembering (this device only) ---------------------------------------------------------- */
+  useEffect(() => {
+    const t = window.setTimeout(() => savePrefs({ tab, macros, octave, velocity, repeat, div, cueVol, autoKey, target }), 300);
+    return () => window.clearTimeout(t);
+  }, [tab, macros, octave, velocity, repeat, div, cueVol, autoKey, target]);
+
+  // put your swapped sounds back, once the saved imports are loaded; never save before that, or an empty start would erase them
+  const restoredFor = useRef<string | null>(null);
+  const skipSave = useRef(false); // the commit that restores must not save the not-yet-restored (empty) state
+  const restoreKey = `${roomCode}|${library.restored}`;
+  useEffect(() => {
+    if (!library.restored || restoredFor.current === restoreKey) return;
+    restoredFor.current = restoreKey;
+    skipSave.current = true;
+    const back = sanitizeHeld(loadHeldRaw(roomCode), (id) => library.get(id) != null);
+    for (const [t, id] of Object.entries(back)) {
+      const snd = library.get(id);
+      if (snd) engine.setOverride(Number(t), { buffer: snd.buffer, gain: snd.gain });
+    }
+    setHs((h) => ({ ...h, held: back }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restoreKey, engine, version]);
+  useEffect(() => {
+    if (restoredFor.current !== `${roomCode}|true`) return;
+    if (skipSave.current) { skipSave.current = false; return; }
+    const held: Record<number, string> = {};
+    for (const [t, id] of Object.entries(hs.held)) if (id) held[Number(t)] = id;
+    saveHeld(roomCode, held);
+  }, [hs.held, roomCode]);
 
   const getSynth = useCallback(() => {
     if (!synth.current && live) {
@@ -235,9 +269,21 @@ export function Rig(props: Props) {
     setRollNote(note);
   };
 
+  const removeSound = async (s: Sound) => {
+    for (const [t, id] of Object.entries(hs.held)) if (id === s.id) clearTrack(Number(t));
+    if (selectedId === s.id) setSelectedId(null);
+    if (similarId === s.id) setSimilarId(null);
+    await library.remove(s.id);
+  };
+  const clearImports = async () => {
+    for (const s of library.sounds.filter((x) => x.source === 'import')) await removeSound(s);
+    await library.clearImports();
+  };
+
   const importFiles = async (files: File[]) => {
     const r = await library.importFiles(files);
-    const parts = [`Added ${r.added}.`];
+    const parts = [`Added ${r.added}${r.saved ? `, ${r.saved} saved on this device` : ''}.`];
+    if (r.notSaved.length) parts.push(`Not saved (still usable until you close the tab): ${r.notSaved.join('; ')}.`);
     if (r.duplicates) parts.push(`${r.duplicates} already in the library.`);
     if (r.rejected.length) parts.push(`Skipped: ${r.rejected.join('; ')}.`);
     return parts.join(' ');
@@ -380,7 +426,7 @@ export function Rig(props: Props) {
             selectedId={selectedId} onSelect={onSelect}
             hs={hs} target={target} setTarget={setTarget} onToggleHs={toggleHs} onStep={step}
             onCommit={() => setHs((h) => H.commit(h))} onRevert={revert} onLoad={loadOnTarget} onClearTrack={clearTrack}
-            onToggleFav={(id) => library.toggleFav(id)} onImport={importFiles} onRoll={roll} canEdit={canEdit} rollNote={rollNote}
+            onToggleFav={(id) => library.toggleFav(id)} onImport={importFiles} onRemove={removeSound} onClearImports={clearImports} storage={library.storageInfo()} onRoll={roll} canEdit={canEdit} rollNote={rollNote}
             rollPattern={rollPattern} setRollPattern={setRollPattern}
             cueVol={cueVol} setCueVol={setCueVol} autoKey={autoKey} setAutoKey={setAutoKey} keyLabel={kl}
           />
