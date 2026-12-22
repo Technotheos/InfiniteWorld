@@ -4,9 +4,10 @@ const SECTIONS = [
   { id: 'sp-beats', n: '01', label: 'Beats' },
   { id: 'sp-roll', n: '02', label: 'Roll' },
   { id: 'sp-space', n: '03', label: 'Space' },
-  { id: 'sp-record', n: '04', label: 'Record', needsEdit: true },
-  { id: 'sp-mix', n: '05', label: 'Mix' },
-  { id: 'sp-export', n: '06', label: 'Export' },
+  { id: 'sp-rig', n: '04', label: 'Rig' },
+  { id: 'sp-record', n: '05', label: 'Record', needsEdit: true },
+  { id: 'sp-mix', n: '06', label: 'Mix' },
+  { id: 'sp-export', n: '07', label: 'Export' },
 ] as const;
 
 /** The deck's flight plan: jump to a section, and see which one you are in. */
