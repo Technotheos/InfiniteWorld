@@ -12,6 +12,7 @@ import { Booth } from './Booth';
 import { Lounge } from './Lounge';
 import { Mixer } from './Mixer';
 import { ExportPanel } from './ExportPanel';
+import { Rig } from './daw/Rig';
 import { Menu } from './Menu';
 import { Guide, GuideLink, openGuide } from './Guide';
 import { CreditsPanel } from './CreditsPanel';
@@ -313,9 +314,23 @@ export function Deck({ code, onLeave, onAuthExpired }: Props) {
 
           <SpacePanel music={music} bpm={state.bpm} canEdit={canEdit} send={send} />
 
+          <Rig
+            boarded={boarded}
+            engine={engine}
+            bpm={state.bpm}
+            clock={clock}
+            roomKey={roomKey}
+            isHost={isHost}
+            canEdit={canEdit}
+            playing={state.playing}
+            grid={{ cells, vel: pattern.vel, kits: pattern.kits, swing: pattern.swing }}
+            send={send}
+            animate={animate}
+          />
+
           {canEdit && (
             <section id="sp-record" className="sp-panel sp-rec" aria-label="Record a take">
-              <header className="sp-panel-h"><span className="sp-idx" aria-hidden="true">04</span><h2>Record</h2><GuideLink topic="record" /><span className="sp-sub">Only you can start your own recording.</span></header>
+              <header className="sp-panel-h"><span className="sp-idx" aria-hidden="true">05</span><h2>Record</h2><GuideLink topic="record" /><span className="sp-sub">Only you can start your own recording.</span></header>
               {!pending ? (
                 <div className="sp-rec-row">
                   {!recording ? (
