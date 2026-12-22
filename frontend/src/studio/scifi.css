@@ -1,0 +1,73 @@
+/* Starship Studio: sci-fi HUD layer. Loaded after studio.css and console.css; it only restyles, it never
+ * changes behaviour. Neon cyan is the primary light, magenta is the accent, violet the glow. Sharper corners,
+ * chamfered controls, a faint grid and scanlines, a display type stack. All motion sits under .anim, so
+ * reduced-motion users get the same look, still. Focus outlines are never clipped (see the :focus-visible rules). */
+
+.sp-root {
+  --neon: #38e1ff;
+  --neon-2: #ff4fd8;
+  --neon-3: #9b8cff;
+  --hud-edge: rgba(56, 225, 255, .26);
+  --display: 'Orbitron', 'Eurostile', 'Bank Gothic', 'DIN Alternate', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+  --line: rgba(56, 225, 255, .2);
+  --line-hot: rgba(56, 225, 255, .6);
+  --glass: rgba(5, 12, 28, .74);
+  --glass-2: rgba(9, 20, 44, .78);
+  --ok: #4dffb5;
+  --bad: #ff4f7a;
+}
+
+/* a faint blueprint grid and a slow scan, behind everything */
+.sp-nebula { background:
+  linear-gradient(rgba(56, 225, 255, .045) 1px, transparent 1px) 0 0 / 44px 44px,
+  linear-gradient(90deg, rgba(56, 225, 255, .045) 1px, transparent 1px) 0 0 / 44px 44px,
+  radial-gradient(60% 50% at 20% 10%, rgba(155, 140, 255, calc(.12 + var(--b) * .12)), transparent 70%),
+  radial-gradient(50% 40% at 85% 90%, rgba(255, 79, 216, calc(.05 + var(--b) * .09)), transparent 70%); }
+.sp-root::after { content: ''; position: fixed; inset: 0; z-index: 61; pointer-events: none; opacity: .5;
+  background: repeating-linear-gradient(0deg, rgba(120, 220, 255, .035) 0 1px, transparent 1px 3px); mix-blend-mode: screen; }
+.anim.sp-root::before, .sp-root.anim::before { content: ''; position: fixed; left: 0; right: 0; top: -30%; height: 30%; z-index: 61; pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(56, 225, 255, .05), transparent); animation: sf-sweep 9s linear infinite; }
+@keyframes sf-sweep { to { transform: translateY(440%); } }
+
+/* panels: hard corners, cut corner on the top right, neon edge */
+.sp-panel { border-radius: 3px; border-color: var(--hud-edge);
+  box-shadow: 0 12px 44px rgba(0, 0, 0, .45), 0 0 calc(8px + var(--b) * 22px) rgba(56, 225, 255, calc(var(--b) * .12)), inset 0 0 40px rgba(56, 225, 255, .03), inset 0 1px 0 rgba(255, 255, 255, .05); }
+.sp-panel::before { border-top-left-radius: 0; width: 18px; height: 18px; border-color: var(--neon); }
+.sp-panel::after { border-bottom-right-radius: 0; width: 18px; height: 18px; border-color: var(--neon-2); }
+.sp-panel-h { border-bottom-color: var(--hud-edge); position: relative; }
+.sp-panel-h::after { content: ''; position: absolute; left: 0; bottom: -1px; width: 3.2rem; height: 2px; background: var(--neon); box-shadow: 0 0 10px var(--neon); }
+.sp-panel-h h2 { font-family: var(--display); font-weight: 600; letter-spacing: .3em; text-shadow: 0 0 14px rgba(56, 225, 255, .55); }
+.sp-idx { border-radius: 0; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px)); border-color: var(--neon); background: rgba(56, 225, 255, .1); }
+
+/* the dock: a thin neon rule that pulses to the beat */
+.sp-dock { background: linear-gradient(180deg, rgba(3, 6, 16, .95), rgba(3, 6, 16, .8)); }
+.sp-dock::after { background: linear-gradient(90deg, transparent, var(--neon-3), var(--neon), var(--neon-2), transparent); }
+.sp-title { font-family: var(--display); letter-spacing: .38em; text-shadow: 0 0 16px rgba(56, 225, 255, .7); }
+.sp-bpm b { font-family: var(--display); text-shadow: 0 0 14px rgba(56, 225, 255, .6); }
+.sp-rail button { border-radius: 0; font-family: var(--mono); letter-spacing: .1em; text-transform: uppercase; }
+.sp-rail button.on { background: linear-gradient(180deg, rgba(56, 225, 255, .12), transparent); }
+.sp-rail button.on::after { background: linear-gradient(90deg, var(--neon), var(--neon-2)); box-shadow: 0 0 12px var(--neon); }
+
+/* controls: chamfered, glowing, with the focus ring always visible */
+.sp-btn, .sp-seg { border-radius: 0; }
+.sp-btn { clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px)); font-family: var(--mono); background: linear-gradient(180deg, #7df3ff, #19c4ec); color: #02222b; }
+.sp-btn.ghost { background: rgba(56, 225, 255, .04); color: var(--ink); }
+.sp-btn.on { background: linear-gradient(180deg, #7dffd2, #19e6a8); }
+.sp-btn:focus-visible, .sp-rail button:focus-visible { clip-path: none; outline: 2px solid #fff; outline-offset: 2px; }
+.sp-btn:hover:not(:disabled) { box-shadow: none; filter: brightness(1.12) drop-shadow(0 0 8px rgba(56, 225, 255, .7)); }
+.sp-seg { border-color: var(--hud-edge); }
+.sp-seg button.on { color: #02222b; background: linear-gradient(180deg, #7df3ff, #19c4ec); box-shadow: 0 0 14px rgba(56, 225, 255, .5); }
+.sp-pad { border-radius: 2px; }
+.sp-pad.on { box-shadow: 0 0 calc(5px + var(--b) * 12px) color-mix(in srgb, var(--c) 70%, transparent), inset 0 0 8px color-mix(in srgb, var(--c) 40%, transparent); }
+.sp-card { border-radius: 4px; border-color: var(--hud-edge); box-shadow: 0 0 60px rgba(56, 225, 255, .16); }
+.sp-gate { background: rgba(2, 4, 12, .82); }
+.sp-code, .sp-toast { border-radius: 0; }
+input[type='range'] { accent-color: var(--neon); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sp-root::before { display: none; }
+}
+@media (forced-colors: active) {
+  .sp-root::after, .sp-root::before { display: none; }
+  .sp-btn { clip-path: none; }
+}
