@@ -24,7 +24,7 @@ export const GUIDE: Topic[] = [
     title: 'Quick start: your first loop',
     lead: 'Ten minutes from an empty room to a finished sad loop you can download.',
     blocks: [
-      { t: 'p', text: 'Follow these in order the first time. Each step names the panel it happens in, and the panels are numbered 01 to 06 along the top rail.' },
+      { t: 'p', text: 'Follow these in order the first time. Each step names the panel it happens in, and the panels are numbered 01 to 07 along the top rail.' },
       {
         t: 'steps',
         items: [
@@ -37,8 +37,8 @@ export const GUIDE: Topic[] = [
           '**Add an 808.** Still in Chord tools, press **Bass follows the chords**.',
           '**Draw a melody.** Press **Melody** above the roll, then click empty squares to place notes. Drag the right edge of a note to make it longer.',
           '**03 Space: make it big.** Raise **Reverb** on the Chords and Melody tracks. A little echo on the melody makes it feel lonely.',
-          '**04 Record (optional).** Press **Record a take** and sing or play over the loop.',
-          '**06 Export.** Press **Render the mix**, then click the file name to download your WAV.',
+          '**05 Record (optional).** Press **Record a take** and sing or play over the loop.',
+          '**07 Export.** Press **Render the mix**, then click the file name to download your WAV.',
         ],
       },
       { t: 'tip', text: 'If nothing makes a sound, you have not pressed **Board the deck**, or the host has not pressed **Play**, or your device volume is down. See Troubleshooting.' },
@@ -159,8 +159,34 @@ export const GUIDE: Topic[] = [
     ],
   },
   {
+    id: 'rig',
+    title: '04 Rig',
+    lead: 'The DAW layer: browse and hot-swap sounds, jam on your keyboard, shape the master and catch happy accidents.',
+    blocks: [
+      { t: 'p', text: 'Everything in the Rig is **yours alone**, like Solo. It changes what you hear and what your own export renders, never the room\'s mix. Press **Board the deck** first: sound cannot start before a click.' },
+      { t: 'p', text: 'The Rig has five tabs: **Sounds**, **Jam**, **Rack**, **Signal** and **Logger**. Press **Arm keys** to let the computer keyboard play notes and run hot-swap. It is off by default so typing in chat is never hijacked, and **Esc** never needs it for anything else.' },
+      { t: 'p', text: '**Sounds.** About forty original sounds are analysed when you open the tab and labelled with a role (kick, snare, hat...) and feel tags (punchy, dark, airy...). The role is a best guess from the shape of the sound, so you can always search by name too. Click a sound to hear it on the **Cue** bus, which goes straight to your speakers with no effects, level-matched so a louder file does not just sound better.' },
+      {
+        t: 'steps',
+        items: [
+          '**Pick a Target.** Choose a drum track: Kick, Snare, Clap, Hat, Open hat or Perc. Bass and Lead are synthesised, so they are not swappable.',
+          '**Turn on Hot-swap.** Press **HOT-SWAP · Q** or the **Q** key. The list narrows to sounds that fit the track.',
+          '**Step through sounds while the loop plays.** Press **↑** and **↓** (or **‹** and **›**). Each sound is on the track straight away, with a tiny fade so there are no clicks.',
+          '**Keep or revert.** **Enter** or **Keep** keeps it. **Esc** or **Revert** puts the old sound back. **Back to room kit** returns the track to the room\'s own kit sound.',
+        ],
+      },
+      { t: 'p', text: '**≈** finds sounds that are acoustically similar to one you like. **★** marks favourites, which are remembered on this device. **＋ Import audio** (or drop files) adds your own sounds. They are analysed in your browser, are never uploaded, last until you close the tab, and are limited to 30 seconds and 25 MB each. **Roll kit** picks a mood and gives every drum track a fresh sound. Tick **also replace room beat** only if you want it to overwrite the room\'s drum rows with a seed pattern.' },
+      { t: 'p', text: '**Jam.** With keys armed, **A S D F G H J K L** are the white keys and **W E T Y U O P** the black ones, by physical position so it works on any keyboard layout. **Z** and **X** change octave, **C** and **V** change velocity. If **Key lock** is on in the Piano Roll, every note snaps into the room\'s key. The **Macro synth** has six knobs: **Shape**, **Cutoff**, **Resonance**, **Env** (pluck to pad), **Drive** and **Space** (the shared reverb). **NOTE REPEAT** retriggers a held key on the room\'s clock at 1/4 to 1/32.' },
+      { t: 'p', text: '**Rack.** A six-band **EQ** with a live spectrum, a **Saturator**, a **Glue comp** that can run in parallel with lookahead, a **Kick duck** (sidechain) for chosen channels, and a **Limiter** that holds the peak under its ceiling. The master switch **RACK ONLINE** bypasses the whole chain. When the compressor has lookahead, the dry path is delayed by the same amount automatically (plugin delay compensation), so the blend does not smear.' },
+      { t: 'p', text: '**Signal** draws the real signal flow, including the delay each device adds. **Logger** always keeps the last 60 seconds of what you hear (including jam notes) in this tab, and **Save last 15 s / 30 s / 60 s** writes it as a 24-bit WAV, so a happy accident is never lost.' },
+      { t: 'table', head: ['Key', 'What it does (keys armed)'], rows: [['A S D F G H J K L / W E T Y U O P', 'Play notes'], ['Z / X', 'Octave down / up'], ['C / V', 'Velocity down / up'], ['Q', 'Hot-swap on or off (keeps the sound)'], ['↑ / ↓', 'Next or previous sound while hot-swapping'], ['Enter / Esc', 'Keep / revert the swapped sound'], ['Space', 'Play or pause (host only)']] },
+      { t: 'tip', text: 'Your export uses your Rack and your swapped sounds, so the file matches what you monitored. The Limiter is on by default at −1 dBFS; turn it off in the **Rack** tab if you want the old behaviour.' },
+      { t: 'warn', text: 'The Limiter guarantees the sample peak. It does not oversample, which is why the default ceiling leaves 1 dB of room for peaks between samples. Jam notes are not added to the room\'s Piano Roll.' },
+    ],
+  },
+  {
     id: 'record',
-    title: '04 Record',
+    title: '05 Record',
     lead: 'Record a take on your own device, then share it with the room.',
     blocks: [
       { t: 'steps', items: [
@@ -176,7 +202,7 @@ export const GUIDE: Topic[] = [
   },
   {
     id: 'mixer',
-    title: '05 Mixer Timeline',
+    title: '06 Mixer Timeline',
     lead: 'Everyone\'s takes laid out against the loop.',
     blocks: [
       { t: 'list', items: [
@@ -191,7 +217,7 @@ export const GUIDE: Topic[] = [
   },
   {
     id: 'export',
-    title: '06 Export',
+    title: '07 Export',
     lead: 'Turn the loop into audio files you can use anywhere.',
     blocks: [
       { t: 'p', text: 'Export renders on your own device, faster than real time. Nothing is uploaded and what you hear is not interrupted.' },
