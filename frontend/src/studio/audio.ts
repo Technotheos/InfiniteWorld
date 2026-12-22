@@ -4,6 +4,7 @@
 
 import { delaySeconds, type Note } from './theory';
 import { loadInstrument, playNote, type NoteOpts } from './instruments';
+import { getRack, type RackSettings } from './daw/rackTypes';
 
 export const TRACKS = [
   { id: 'kick', label: 'Kick' },
@@ -142,6 +143,11 @@ let dlyDelay: DelayNode;
 let dlyFb: GainNode;
 let loungeBus: GainNode;
 let noise: AudioBuffer;
+let rackInNode: GainNode;
+let rackBypassNode: GainNode;
+let rackOutNode: GainNode;
+let cueNode: GainNode;
+let reverbIn: GainNode;
 
 /** A synthetic room: stereo noise that fades out and gets darker as it dies, with a 20 ms pre-delay. */
 export function makeImpulse(c: BaseAudioContext, sec = 2.8): AudioBuffer {
@@ -164,6 +170,7 @@ export function makeImpulse(c: BaseAudioContext, sec = 2.8): AudioBuffer {
 /** The shared effects: one reverb and one tempo-synced echo that every channel can send to, then a master filter. */
 function buildFx(c: AudioContext) {
   const revIn = c.createGain();
+  reverbIn = revIn;
   const conv = c.createConvolver();
   conv.buffer = makeImpulse(c);
   const revOut = c.createGain();
@@ -233,8 +240,18 @@ export function ensureAudio(): AudioContext {
     });
     buildFx(ctx);
     seqBus.connect(masterFilter);
-    masterFilter.connect(comp);
+    // The rig's insert point: master filter > (bypass | rack chain) > master compressor. The bypass is on until a rack is attached.
+    rackInNode = ctx.createGain();
+    rackBypassNode = ctx.createGain();
+    rackOutNode = ctx.createGain();
+    masterFilter.connect(rackInNode);
+    rackInNode.connect(rackBypassNode).connect(rackOutNode);
+    rackOutNode.connect(comp);
     loungeBus.connect(comp);
+    // The cue bus goes straight to the speakers, so auditioning a sound never passes the master filter, rack or compressor.
+    cueNode = ctx.createGain();
+    cueNode.gain.value = 0.8;
+    cueNode.connect(ctx.destination);
     comp.connect(master);
     master.connect(analyser);
     master.connect(ctx.destination);
@@ -250,6 +267,24 @@ export const setMasterVolume = (v: number) => {
 export const setLoungeVolume = (v: number) => {
   if (loungeBus) loungeBus.gain.value = v;
 };
+/** The nodes the rig plugs into. Needs the audio context, so call it after ensureAudio (a click). */
+export interface RackHost {
+  ctx: AudioContext;
+  rackIn: GainNode;
+  rackBypass: GainNode;
+  rackOut: GainNode;
+  seqBus: GainNode;
+  channelGain: GainNode[];
+  master: GainNode;
+  cue: GainNode;
+  reverbIn: GainNode;
+  noise: AudioBuffer;
+}
+export function rackHost(): RackHost {
+  const c = ensureAudio();
+  return { ctx: c, rackIn: rackInNode, rackBypass: rackBypassNode, rackOut: rackOutNode, seqBus, channelGain, master, cue: cueNode, reverbIn, noise };
+}
+
 /** 0..1 overall loudness, for meters. */
 export function masterLevel(): number {
   if (!analyser) return 0;
@@ -405,8 +440,16 @@ export interface Engine {
   preview: (track: number, step: number, vel?: number) => void;
   /** Audition one pitch on a melodic track's instrument (clicking the roll or its piano keys). */
   previewNote: (track: number, midi: number, vel?: number) => void;
+  /** Hot-swap: play this buffer instead of the room's kit sound on a drum track. Yours alone; null goes back to the kit. */
+  setOverride: (track: number, ov: SoundOverride | null) => void;
   /** Everything an offline export needs: the pattern and music as the room has them now, and the takes that are loaded and not muted. */
   snapshot: () => EngineSnapshot;
+}
+
+export interface SoundOverride {
+  buffer: AudioBuffer;
+  /** level-matching gain applied on top of the velocity */
+  gain: number;
 }
 
 export interface EngineSnapshot {
@@ -414,6 +457,9 @@ export interface EngineSnapshot {
   music: MusicState;
   bpm: number;
   takes: { id: string; start_beat: number; buffer: AudioBuffer }[];
+  /** The rig: your own effect chain and hot-swapped sounds, so your export matches what you monitored. */
+  rack?: RackSettings;
+  overrides?: Record<number, SoundOverride>;
 }
 
 /** How long an 808 glide takes, in seconds. */
@@ -454,6 +500,7 @@ export function createEngine(clock: StudioClock): Engine {
   let lastDelaySec = -1;
   const buffers = new Map<string, AudioBuffer>();
   const muted = new Set<string>();
+  const overrides = new Map<number, SoundOverride>();
   let takes: { id: string; start_beat: number; kind: string }[] = [];
   const LOOK = 0.15;
 
@@ -510,7 +557,8 @@ export function createEngine(clock: StudioClock): Engine {
     const amp = velAmp(vel);
     const dest = channelGain[track] ?? seqBus;
     const name = KIT_VOICE[track];
-    const buf = name ? kitBuffers.get(pat.kits[track] ?? '')?.get(name) : undefined;
+    const ov = name ? overrides.get(track) : undefined;
+    const buf = ov ? ov.buffer : name ? kitBuffers.get(pat.kits[track] ?? '')?.get(name) : undefined;
     if (!buf) {
       voice(c, noise, dest, track, step, t, amp);
       return;
@@ -528,7 +576,7 @@ export function createEngine(clock: StudioClock): Engine {
     const src = c.createBufferSource();
     src.buffer = buf;
     const g = c.createGain();
-    g.gain.value = amp;
+    g.gain.value = amp * (ov?.gain ?? 1);
     src.connect(g).connect(dest);
     src.start(t);
     if (track === 4) lastOpen = { g, src };
@@ -631,7 +679,10 @@ export function createEngine(clock: StudioClock): Engine {
       applyMix();
       hit(track, step, c.currentTime + 0.005, vel ?? defaultVel(track, step));
     },
+    setOverride: (track, ov) => void (ov ? overrides.set(track, ov) : overrides.delete(track)),
     snapshot: () => ({
+      rack: getRack(),
+      overrides: Object.fromEntries(overrides),
       pattern: pat,
       music,
       bpm: clock.bpm,
