@@ -1,10 +1,12 @@
 /* The sound library behind the browser: the built-in pack (generated and analysed on first open) plus any audio
- * files you drop in. Everything is analysed in this tab; imported audio is never uploaded and is not kept after you
- * close the tab (only favourites and use counts are remembered). */
+ * files you drop in. Everything is analysed in this tab and imported audio is never uploaded. Imports are saved on
+ * this device (IndexedDB, within the caps in soundStore.ts) and come back next visit; favourites and use counts are
+ * remembered too. */
 
 import { BANK, BANK_RATE } from './synthBank';
 import { classify, embedding, extract, normalizeGain, tagsFor, type Role } from './features';
 import type { SoundLike } from './soundQuery';
+import { BUDGET_TEXT, MAX_STORE_BYTES, MAX_STORE_SECONDS, MAX_STORED, budgetAllows, openSoundStore, type SoundStore } from './soundStore';
 
 export interface Sound extends SoundLike {
   source: 'bank' | 'import';
@@ -69,6 +71,11 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 class SoundLibrary {
   sounds: Sound[] = [];
   ready = false;
+  /** true once the saved imports have been loaded back (held sounds can only be restored after this) */
+  restored = false;
+  private store: SoundStore | null = openSoundStore();
+  private saved = new Map<string, { bytes: number; seconds: number }>();
+  private shaOf = new Map<string, string>();
   private loading: Promise<void> | null = null;
   private subs = new Set<() => void>();
   private fav = new Set<string>();
@@ -115,6 +122,9 @@ class SoundLibrary {
         }
         this.ready = true;
         this.emit();
+        await this.restore();
+        this.restored = true;
+        this.emit();
       })();
     }
     return this.loading;
@@ -149,9 +159,90 @@ class SoundLibrary {
     });
   }
 
+  /** Bring back the imports saved on this device. A record that no longer decodes is deleted rather than kept forever. */
+  private async restore() {
+    const store = this.store;
+    if (!store) return;
+    let recs: Awaited<ReturnType<SoundStore['all']>> = [];
+    try {
+      recs = await store.all();
+    } catch {
+      return; // storage blocked: the Rig still works, it just cannot remember
+    }
+    const dec = new OfflineAudioContext(1, 1, 44100);
+    for (const r of recs.sort((a, b) => a.added - b.added)) {
+      if (this.get(r.id)) continue;
+      try {
+        const buf = await dec.decodeAudioData(r.bytes.slice(0));
+        if (buf.duration > MAX_IMPORT_SECONDS) throw new Error('too long');
+        this.hashes.add(r.sha);
+        this.shaOf.set(r.id, r.sha);
+        this.saved.set(r.id, { bytes: r.bytes.byteLength, seconds: r.seconds });
+        this.add(r.id, r.name, 'import', mono(buf), buf.sampleRate, buf);
+      } catch {
+        void store.remove(r.id).catch(() => {});
+      }
+      await tick();
+    }
+  }
+
+  /** Save one import. Returns null on success, or a plain reason it was not kept. */
+  private async save(id: string, sha: string, name: string, mime: string, bytes: ArrayBuffer, seconds: number): Promise<string | null> {
+    if (!this.store) return 'this browser does not allow saving';
+    if (!/^[0-9a-f]{64}$/.test(sha)) return 'this browser could not fingerprint it';
+    const b = budgetAllows([...this.saved.values()], { bytes: bytes.byteLength, seconds });
+    if (b !== 'ok') return BUDGET_TEXT[b];
+    try {
+      await this.store.put({ id, sha, name, mime: mime.startsWith('audio/') ? mime : '', bytes, seconds, added: Date.now() });
+      this.saved.set(id, { bytes: bytes.byteLength, seconds });
+      this.shaOf.set(id, sha);
+      void navigator.storage?.persist?.().catch(() => {}); // asks the browser not to evict it; fine if refused
+      return null;
+    } catch {
+      return 'storage is full or blocked';
+    }
+  }
+
+  /** What is saved on this device, for the browser's footer. */
+  storageInfo() {
+    let bytes = 0;
+    let seconds = 0;
+    for (const v of this.saved.values()) { bytes += v.bytes; seconds += v.seconds; }
+    return { available: this.store != null, count: this.saved.size, bytes, seconds, maxBytes: MAX_STORE_BYTES, maxSeconds: MAX_STORE_SECONDS, maxCount: MAX_STORED };
+  }
+
+  /** Remove an imported sound from the library and from this device. Built-in sounds cannot be removed. */
+  async remove(id: string) {
+    const s = this.get(id);
+    if (!s || s.source !== 'import') return;
+    this.sounds.splice(this.sounds.indexOf(s), 1);
+    const sha = this.shaOf.get(id);
+    if (sha) this.hashes.delete(sha);
+    this.shaOf.delete(id);
+    this.saved.delete(id);
+    this.fav.delete(id);
+    delete this.uses[id];
+    this.persist();
+    this.emit();
+    try {
+      await this.store?.remove(id);
+    } catch {
+      /* it will be cleaned up next time it fails to match */
+    }
+  }
+
+  async clearImports() {
+    for (const s of this.sounds.filter((x) => x.source === 'import')) await this.remove(s.id);
+    try {
+      await this.store?.clear();
+    } catch {
+      /* ignore */
+    }
+  }
+
   /** Decode, analyse and add dropped files. Returns what happened so the UI can say it plainly. */
-  async importFiles(files: File[]): Promise<{ added: number; duplicates: number; rejected: string[] }> {
-    const res = { added: 0, duplicates: 0, rejected: [] as string[] };
+  async importFiles(files: File[]): Promise<{ added: number; duplicates: number; rejected: string[]; saved: number; notSaved: string[] }> {
+    const res = { added: 0, duplicates: 0, rejected: [] as string[], saved: 0, notSaved: [] as string[] };
     const dec = new OfflineAudioContext(1, 1, 44100);
     for (const file of files) {
       if (this.sounds.filter((s) => s.source === 'import').length >= MAX_IMPORTS) {
@@ -176,8 +267,12 @@ class SoundLibrary {
         }
         this.hashes.add(sha);
         const name = file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim().slice(0, 48) || 'Imported sound';
-        this.add(`import:${sha.slice(0, 16)}`, name, 'import', mono(buf), buf.sampleRate, buf);
+        const id = `import:${sha.slice(0, 16)}`;
+        this.add(id, name, 'import', mono(buf), buf.sampleRate, buf);
         res.added++;
+        const why = await this.save(id, sha, name, file.type, bytes, buf.duration);
+        if (why) res.notSaved.push(`${name}: ${why}`);
+        else res.saved++;
         await tick();
       } catch {
         res.rejected.push(`${file.name}: could not be read as audio`);
