@@ -10,18 +10,19 @@ _Generated from `frontend/src/studio/guideContent.ts`. Edit that file, not this 
 4. [02 Piano Roll](#02-piano-roll) – Where chords, melody and the 808 are written.
 5. [Chord tools and the 808](#chord-tools-and-the-808) – Fill a progression in one click, or build it chord by chord.
 6. [03 Space](#03-space) – One shared reverb, echo and filter for the whole room.
-7. [04 Record](#04-record) – Record a take on your own device, then share it with the room.
-8. [05 Mixer Timeline](#05-mixer-timeline) – Everyone's takes laid out against the loop.
-9. [06 Export](#06-export) – Turn the loop into audio files you can use anywhere.
-10. [Booth and Lounge](#booth-and-lounge) – Talking to the room, and listening to music together.
-11. [Keyboard shortcuts](#keyboard-shortcuts) – Everything you can do without the mouse.
-12. [Troubleshooting](#troubleshooting) – The things that go wrong most often, and the fix.
+7. [04 Rig](#04-rig) – The DAW layer: browse and hot-swap sounds, jam on your keyboard, shape the master and catch happy accidents.
+8. [05 Record](#05-record) – Record a take on your own device, then share it with the room.
+9. [06 Mixer Timeline](#06-mixer-timeline) – Everyone's takes laid out against the loop.
+10. [07 Export](#07-export) – Turn the loop into audio files you can use anywhere.
+11. [Booth and Lounge](#booth-and-lounge) – Talking to the room, and listening to music together.
+12. [Keyboard shortcuts](#keyboard-shortcuts) – Everything you can do without the mouse.
+13. [Troubleshooting](#troubleshooting) – The things that go wrong most often, and the fix.
 
 ## Quick start: your first loop
 
 *Ten minutes from an empty room to a finished sad loop you can download.*
 
-Follow these in order the first time. Each step names the panel it happens in, and the panels are numbered 01 to 06 along the top rail.
+Follow these in order the first time. Each step names the panel it happens in, and the panels are numbered 01 to 07 along the top rail.
 
 1. **Board the deck.** Press **Board the deck** on the first screen. Sound only starts after you press it, and drum kits and instruments load at that moment.
 2. **Check your role.** If you see a **Host controls** panel at the bottom of the page, you are the host. Producers can edit the music but cannot press play or change the tempo. Listeners can only watch.
@@ -32,8 +33,8 @@ Follow these in order the first time. Each step names the panel it happens in, a
 7. **Add an 808.** Still in Chord tools, press **Bass follows the chords**.
 8. **Draw a melody.** Press **Melody** above the roll, then click empty squares to place notes. Drag the right edge of a note to make it longer.
 9. **03 Space: make it big.** Raise **Reverb** on the Chords and Melody tracks. A little echo on the melody makes it feel lonely.
-10. **04 Record (optional).** Press **Record a take** and sing or play over the loop.
-11. **06 Export.** Press **Render the mix**, then click the file name to download your WAV.
+10. **05 Record (optional).** Press **Record a take** and sing or play over the loop.
+11. **07 Export.** Press **Render the mix**, then click the file name to download your WAV.
 
 > **Tip:** If nothing makes a sound, you have not pressed **Board the deck**, or the host has not pressed **Play**, or your device volume is down. See Troubleshooting.
 
@@ -139,7 +140,45 @@ Reverb makes a sound feel like it is in a big room. Echo (delay) repeats it. The
 > **Tip:** The shared reverb is what makes a piano loop sound huge. Try the Chords track at about a third reverb and the Melody with some reverb and a little echo.
 
 
-## 04 Record
+## 04 Rig
+
+*The DAW layer: browse and hot-swap sounds, jam on your keyboard, shape the master and catch happy accidents.*
+
+Everything in the Rig is **yours alone**, like Solo. It changes what you hear and what your own export renders, never the room's mix. Press **Board the deck** first: sound cannot start before a click.
+
+The Rig has five tabs: **Sounds**, **Jam**, **Rack**, **Signal** and **Logger**. Press **Arm keys** to let the computer keyboard play notes and run hot-swap. It is off by default so typing in chat is never hijacked, and **Esc** never needs it for anything else.
+
+**Sounds.** About forty original sounds are analysed when you open the tab and labelled with a role (kick, snare, hat...) and feel tags (punchy, dark, airy...). The role is a best guess from the shape of the sound, so you can always search by name too. Click a sound to hear it on the **Cue** bus, which goes straight to your speakers with no effects, level-matched so a louder file does not just sound better.
+
+1. **Pick a Target.** Choose a drum track: Kick, Snare, Clap, Hat, Open hat or Perc. Bass and Lead are synthesised, so they are not swappable.
+2. **Turn on Hot-swap.** Press **HOT-SWAP · Q** or the **Q** key. The list narrows to sounds that fit the track.
+3. **Step through sounds while the loop plays.** Press **↑** and **↓** (or **‹** and **›**). Each sound is on the track straight away, with a tiny fade so there are no clicks.
+4. **Keep or revert.** **Enter** or **Keep** keeps it. **Esc** or **Revert** puts the old sound back. **Back to room kit** returns the track to the room's own kit sound.
+
+**≈** finds sounds that are acoustically similar to one you like. **★** marks favourites, which are remembered on this device. **＋ Import audio** (or drop files) adds your own sounds. They are analysed in your browser, are never uploaded, last until you close the tab, and are limited to 30 seconds and 25 MB each. **Roll kit** picks a mood and gives every drum track a fresh sound. Tick **also replace room beat** only if you want it to overwrite the room's drum rows with a seed pattern.
+
+**Jam.** With keys armed, **A S D F G H J K L** are the white keys and **W E T Y U O P** the black ones, by physical position so it works on any keyboard layout. **Z** and **X** change octave, **C** and **V** change velocity. If **Key lock** is on in the Piano Roll, every note snaps into the room's key. The **Macro synth** has six knobs: **Shape**, **Cutoff**, **Resonance**, **Env** (pluck to pad), **Drive** and **Space** (the shared reverb). **NOTE REPEAT** retriggers a held key on the room's clock at 1/4 to 1/32.
+
+**Rack.** A six-band **EQ** with a live spectrum, a **Saturator**, a **Glue comp** that can run in parallel with lookahead, a **Kick duck** (sidechain) for chosen channels, and a **Limiter** that holds the peak under its ceiling. The master switch **RACK ONLINE** bypasses the whole chain. When the compressor has lookahead, the dry path is delayed by the same amount automatically (plugin delay compensation), so the blend does not smear.
+
+**Signal** draws the real signal flow, including the delay each device adds. **Logger** always keeps the last 60 seconds of what you hear (including jam notes) in this tab, and **Save last 15 s / 30 s / 60 s** writes it as a 24-bit WAV, so a happy accident is never lost.
+
+| Key | What it does (keys armed) |
+| --- | --- |
+| A S D F G H J K L / W E T Y U O P | Play notes |
+| Z / X | Octave down / up |
+| C / V | Velocity down / up |
+| Q | Hot-swap on or off (keeps the sound) |
+| ↑ / ↓ | Next or previous sound while hot-swapping |
+| Enter / Esc | Keep / revert the swapped sound |
+| Space | Play or pause (host only) |
+
+> **Tip:** Your export uses your Rack and your swapped sounds, so the file matches what you monitored. The Limiter is on by default at −1 dBFS; turn it off in the **Rack** tab if you want the old behaviour.
+
+> **Careful:** The Limiter guarantees the sample peak. It does not oversample, which is why the default ceiling leaves 1 dB of room for peaks between samples. Jam notes are not added to the room's Piano Roll.
+
+
+## 05 Record
 
 *Record a take on your own device, then share it with the room.*
 
@@ -155,7 +194,7 @@ Use headphones, or the microphone will pick up the loop and record it too.
 You cannot record while the host has muted you, and the Record panel is hidden for listeners.
 
 
-## 05 Mixer Timeline
+## 06 Mixer Timeline
 
 *Everyone's takes laid out against the loop.*
 
@@ -167,7 +206,7 @@ You cannot record while the host has muted you, and the Record panel is hidden f
 - **Withdraw my consent** lets you take back an **I agree** you already gave.
 
 
-## 06 Export
+## 07 Export
 
 *Turn the loop into audio files you can use anywhere.*
 
