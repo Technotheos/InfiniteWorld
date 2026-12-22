@@ -90,7 +90,7 @@ export function ExportPanel({ engine, code, ready }: Props) {
   return (
     <section id="sp-export" className="sp-panel sp-export" aria-label="Export">
       <header className="sp-panel-h">
-        <span className="sp-idx" aria-hidden="true">06</span>
+        <span className="sp-idx" aria-hidden="true">07</span>
         <h2>Export</h2>
         <GuideLink topic="export" />
         <span className="sp-sub">Rendered on your device, faster than real time. Nothing is uploaded.</span>
