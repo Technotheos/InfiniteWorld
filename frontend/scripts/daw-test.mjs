@@ -7,6 +7,8 @@ import * as F from '../src/studio/daw/features.ts';
 import * as B from '../src/studio/daw/synthBank.ts';
 import * as Q from '../src/studio/daw/soundQuery.ts';
 import * as M from '../src/studio/daw/synthMap.ts';
+import * as P from '../src/studio/daw/prefs.ts';
+import * as SS from '../src/studio/daw/soundStore.ts';
 import { AudioRing } from '../src/studio/daw/ring.ts';
 import * as H from '../src/studio/daw/hotswap.ts';
 import * as J from '../src/studio/daw/jamKeys.ts';
@@ -324,5 +326,39 @@ ok('synth LFO sync and note maths', () => {
   assert.equal(M.lfoHz(120, 0.5), 4);
   assert.equal(M.midiHz(69), 440);
   assert.ok(M.velGain(127) === 1 && M.velGain(64) < 0.5);
+});
+
+/* ---- persistence ---- */
+ok('saved prefs are clamped and a bad blob gives the defaults', () => {
+  const p = P.sanitizePrefs({ tab: 'evil', macros: { shape: 999, cutoff: 'x' }, octave: 99, velocity: -5, div: '1/3', cueVol: 7, target: 5, repeat: 'yes' });
+  assert.equal(p.tab, 'sounds'); assert.equal(p.macros.shape, 100); assert.equal(p.macros.cutoff, P.DEFAULT_PREFS.macros.cutoff);
+  assert.equal(p.octave, 7); assert.equal(p.velocity, 10); assert.equal(p.div, '1/16'); assert.equal(p.cueVol, 1); assert.equal(p.target, 0); assert.equal(p.repeat, false);
+  assert.deepEqual(P.sanitizePrefs('garbage'), P.DEFAULT_PREFS);
+  assert.deepEqual(P.sanitizePrefs(P.sanitizePrefs({ tab: 'rack', octave: 3, target: 7 })), P.sanitizePrefs({ tab: 'rack', octave: 3, target: 7 }));
+});
+ok('held sounds keep only swappable tracks whose sound still exists', () => {
+  const held = P.sanitizeHeld({ 0: 'bank:kick-deep', 1: 'import:gone', 5: 'bank:x', 3: 42, 99: 'bank:y', 7: 'x'.repeat(200) }, (id) => id.startsWith('bank:'));
+  assert.deepEqual(held, { 0: 'bank:kick-deep' });
+  assert.deepEqual(P.sanitizeHeld(null, () => true), {});
+});
+ok('room memory is capped and keeps the most recent rooms', () => {
+  let rooms = {};
+  for (let i = 0; i < 40; i++) rooms = P.touchRoom(rooms, 'room' + i, { 0: 'bank:a' }, i);
+  assert.equal(Object.keys(rooms).length, P.MAX_ROOMS);
+  assert.ok(rooms.room39 && !rooms.room0);
+  rooms = P.touchRoom(rooms, 'room39', {}, 99); assert.ok(!rooms.room39);
+});
+ok('the save budget enforces count, bytes and seconds', () => {
+  const none = []; assert.equal(SS.budgetAllows(none, { bytes: 1000, seconds: 5 }), 'ok');
+  assert.equal(SS.budgetAllows(Array(SS.MAX_STORED).fill({ bytes: 1, seconds: 0.1 }), { bytes: 1, seconds: 1 }), 'count');
+  assert.equal(SS.budgetAllows([{ bytes: SS.MAX_STORE_BYTES - 10, seconds: 1 }], { bytes: 100, seconds: 1 }), 'bytes');
+  assert.equal(SS.budgetAllows([{ bytes: 10, seconds: SS.MAX_STORE_SECONDS - 1 }], { bytes: 10, seconds: 5 }), 'seconds');
+});
+ok('stored records are validated: wrong shape, id, size or length is refused', () => {
+  const good = { id: 'import:0123456789abcdef', sha: 'a'.repeat(64), name: 'Kick', mime: 'audio/wav', bytes: new ArrayBuffer(100), seconds: 1.2, added: 5 };
+  assert.ok(SS.validStored(good));
+  for (const bad of [null, 'x', { ...good, id: 'import:../../etc' }, { ...good, id: 'bank:kick' }, { ...good, bytes: 'nope' }, { ...good, bytes: new ArrayBuffer(0) }, { ...good, bytes: new ArrayBuffer(SS.MAX_RECORD_BYTES + 1) }, { ...good, seconds: 99 }, { ...good, seconds: NaN }, { ...good, name: 5 }]) assert.equal(SS.validStored(bad), null);
+  assert.equal(SS.validStored({ ...good, mime: 'text/html' }).mime, '');
+  assert.equal(SS.validStored({ ...good, name: 'x'.repeat(300) }).name.length, 48);
 });
 console.log(`\n${n} passed`);
