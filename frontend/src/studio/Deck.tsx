@@ -315,6 +315,7 @@ export function Deck({ code, onLeave, onAuthExpired }: Props) {
           <SpacePanel music={music} bpm={state.bpm} canEdit={canEdit} send={send} />
 
           <Rig
+            roomCode={code}
             boarded={boarded}
             engine={engine}
             bpm={state.bpm}
