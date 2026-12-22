@@ -27,6 +27,9 @@ import {
 import { loadInstrument, playNote } from './instruments';
 import { delaySeconds } from './theory';
 import { gainForTarget, measure, type Meter } from './loudness';
+import { buildDucks, buildRack } from './daw/rack';
+import { ensureWorklet } from './daw/workletUrl';
+import type { RackSettings } from './daw/rackTypes';
 
 export const EXPORT_RATE = 44100;
 const MASTER = 0.8; // the room's default master level, so the file does not depend on your monitor volume
@@ -79,7 +82,7 @@ interface Graph {
   seqBus: GainNode;
 }
 
-function buildGraph(c: OfflineAudioContext, s: EngineSnapshot, audible: (ch: number) => boolean, withCompressor: boolean): Graph {
+function buildGraph(c: OfflineAudioContext, s: EngineSnapshot, audible: (ch: number) => boolean, withCompressor: boolean, rack: RackSettings | undefined, useWl: boolean): Graph {
   const m = s.music;
   const master = c.createGain();
   master.gain.value = MASTER;
@@ -91,7 +94,13 @@ function buildGraph(c: OfflineAudioContext, s: EngineSnapshot, audible: (ch: num
   seqBus.connect(filt);
   if (withCompressor) {
     const comp = c.createDynamicsCompressor();
-    filt.connect(comp).connect(master);
+    if (rack?.on) {
+      // the same insert chain you monitored: EQ, saturator, parallel compressor with delay compensation, limiter
+      const r = buildRack(c, rack, useWl);
+      filt.connect(r.input);
+      r.output.connect(comp);
+      comp.connect(master);
+    } else filt.connect(comp).connect(master);
   } else filt.connect(master);
   master.connect(c.destination);
 
@@ -102,6 +111,7 @@ function buildGraph(c: OfflineAudioContext, s: EngineSnapshot, audible: (ch: num
     g.connect(seqBus);
     return g;
   });
+  if (withCompressor && rack?.on && rack.duck.on && useWl) buildDucks(c, rack, channelGain, seqBus);
 
   // the shared reverb and tempo-synced echo, the same as live
   const revIn = c.createGain();
@@ -156,7 +166,8 @@ function schedule(c: OfflineAudioContext, s: EngineSnapshot, g: Graph, repeats: 
       const amp = velAmp(pat.vel[tr]?.[step] || defaultVel(tr, step));
       const dest = g.channelGain[tr] ?? g.seqBus;
       const name = KIT_VOICE[tr];
-      const buf = name ? kitSample(pat.kits[tr] ?? '', name) : undefined;
+      const ov = name ? s.overrides?.[tr] : undefined;
+      const buf = ov ? ov.buffer : name ? kitSample(pat.kits[tr] ?? '', name) : undefined;
       if (!buf) {
         voice(c, noise, dest, tr, step, t, amp);
         continue;
@@ -174,7 +185,7 @@ function schedule(c: OfflineAudioContext, s: EngineSnapshot, g: Graph, repeats: 
       const src = c.createBufferSource();
       src.buffer = buf;
       const gain = c.createGain();
-      gain.gain.value = amp;
+      gain.gain.value = amp * (ov?.gain ?? 1);
       src.connect(gain).connect(dest);
       src.start(t);
       if (tr === 4) open = { gain, src };
@@ -207,7 +218,8 @@ async function renderOnce(s: EngineSnapshot, repeats: number, audible: (ch: numb
   const length = Math.ceil(exportLength(s, repeats) * EXPORT_RATE);
   const c = new OfflineAudioContext(2, length, EXPORT_RATE);
   await prepare(c, s);
-  const g = buildGraph(c, s, audible, withCompressor);
+  const useWl = withCompressor && s.rack?.on ? await ensureWorklet(c) : false;
+  const g = buildGraph(c, s, audible, withCompressor, s.rack, useWl);
   schedule(c, s, g, repeats);
   return c.startRendering();
 }
