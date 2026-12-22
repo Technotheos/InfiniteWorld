@@ -34,6 +34,9 @@ interface Props {
   onClearTrack: (t: number) => void;
   onToggleFav: (id: string) => void;
   onImport: (files: File[]) => Promise<string>;
+  onRemove: (s: Sound) => void;
+  onClearImports: () => void;
+  storage: { available: boolean; count: number; bytes: number; seconds: number; maxBytes: number; maxSeconds: number; maxCount: number };
   onRoll: () => void;
   canEdit: boolean;
   rollNote: string | null;
@@ -151,6 +154,7 @@ export function SoundBrowser(p: Props) {
             <span className="dw-tags">{s.tags.slice(0, 3).join(' · ')}</span>
             {score != null && <span className="dw-score" title="Similarity" style={{ ['--s' as string]: `${Math.max(0, score) * 100}%` }} />}
             <span className="dw-acts">
+              {s.source === 'import' && <button type="button" onClick={(e) => { e.stopPropagation(); p.onRemove(s); }} title="Remove from the library and from this device" aria-label={`Remove ${s.name}`}>✕</button>}
               <button type="button" onClick={(e) => { e.stopPropagation(); p.setSimilarTo(s); }} title="Find similar sounds" aria-label={`Find sounds similar to ${s.name}`}>≈</button>
               <button type="button" onClick={(e) => { e.stopPropagation(); p.onLoad(s); }} title={`Put on ${trackLabel(p.target)}`} aria-label={`Put ${s.name} on ${trackLabel(p.target)}`}>→ {trackLabel(p.target)}</button>
             </span>
@@ -158,6 +162,12 @@ export function SoundBrowser(p: Props) {
         ))}
         {p.ready && !p.rows.length && <li className="dw-empty">Nothing matches. Clear a filter, or drop an audio file here.</li>}
       </ul>
+      <div className="dw-store">
+        {p.storage.available
+          ? <span>Saved on this device: <b>{p.storage.count}</b> of {p.storage.maxCount} sounds · {(p.storage.bytes / 1048576).toFixed(1)} of {Math.round(p.storage.maxBytes / 1048576)} MB · {Math.round(p.storage.seconds)} of {p.storage.maxSeconds} s</span>
+          : <span>This browser will not save imports, so they last until you close the tab.</span>}
+        {p.storage.count > 0 && <button type="button" className="dw-ghost" onClick={() => { if (window.confirm('Remove every imported sound from this device?')) p.onClearImports(); }}>Remove all imports</button>}
+      </div>
       {drag && <div className="dw-drop" aria-hidden="true">Drop audio files to import (stays on this device)</div>}
     </div>
   );
