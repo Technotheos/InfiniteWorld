@@ -1,6 +1,6 @@
 // The server (backend/studio_notes.go) and the client (src/studio/theory.ts) each carry the allowlists for
 // scales, instruments and delay divisions. If they drift apart, the client offers choices the server refuses.
-// This compares them.   Run:  node --experimental-strip-types scripts/check-theory-parity.mjs
+// This compares them
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as T from '../src/studio/theory.ts';
