@@ -16,7 +16,6 @@
 .ail-tab.on{color:var(--tx);border-color:var(--vi);box-shadow:0 0 16px rgba(139,92,246,.45)}
 .ail-tab.soon{opacity:.5;cursor:default}
 .ail-grid{display:grid;gap:16px;grid-template-columns:1fr}
-@media(min-width:1000px){.ail-grid{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
 .ail-card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;backdrop-filter:blur(10px);box-shadow:0 0 40px rgba(60,40,160,.15)}
 .ail-card h3{margin:0 0 8px;font-size:15px;color:var(--cy)}
 .ail-p{color:#c9d1f5;line-height:1.65;font-size:14px;margin:8px 0}
@@ -37,3 +36,20 @@
 @media(prefers-reduced-motion:reduce){.ail *{animation:none!important}}
 
 @media(max-width:640px){.ail-wrap{padding:14px 12px 90px}.ail-card{padding:14px;border-radius:16px}.ail-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.ail-tab{white-space:nowrap;flex:none}.ail-btn{padding:10px 14px}}
+
+.ail-me{margin-left:auto;display:flex;align-items:center;gap:8px;color:var(--mu);font-size:13px}
+.ail-layout{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);align-items:start}
+.ail-path{display:flex;gap:6px;overflow-x:auto}
+.ail-path button{display:flex;gap:10px;align-items:center;flex:none;text-align:left;background:none;border:1px solid transparent;border-radius:12px;color:var(--tx);padding:8px;cursor:pointer}
+.ail-path button.on{border-color:var(--vi);background:var(--panel)}
+.ail-path i{width:28px;height:28px;border-radius:50%;border:1px solid var(--cy);display:grid;place-items:center;font-style:normal;flex:none}
+.ail-path small{display:block;color:var(--mu)}
+.ail main section{margin-bottom:14px}.ail h2{margin:0;font-size:26px}.ail-idea,.ail-why{color:#c9d1f5;line-height:1.6}
+.ail-coach{position:sticky;bottom:8px;display:flex;gap:10px;align-items:center;background:#140c08;border:1px solid rgba(255,170,60,.55);border-radius:18px;padding:10px;color:#ffe9c4;font-size:14px}
+.ail-coach svg{width:56px;height:66px;flex:none}.ail-coach p{margin:0;flex:1}
+@media(min-width:1000px){.ail-layout{grid-template-columns:200px minmax(0,1fr) 220px}.ail-path{flex-direction:column;position:sticky;top:16px}.ail-coach{flex-direction:column;text-align:center;top:16px;bottom:auto}.ail-coach svg{width:96px;height:112px}}
+.ail-bar{display:grid;grid-template-columns:90px 1fr 44px;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+.ail-bar i{height:10px;background:#02040e;border-radius:5px;overflow:hidden}.ail-bar b{display:block;height:100%;background:var(--cy)}.ail-bar em{font-style:normal}
+.ail-slide{display:grid;gap:4px;margin:10px 0;font-size:13px}
+.ail-toks{display:flex;gap:14px;flex-wrap:wrap}.ail-toks kbd{display:inline-block;border:1px solid var(--vi);border-radius:6px;padding:4px 8px;margin-right:2px}
+.ail-plot{width:100%;max-width:340px;background:#02040e;border-radius:12px}
