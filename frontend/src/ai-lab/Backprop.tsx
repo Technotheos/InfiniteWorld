@@ -35,7 +35,7 @@ gradb[l] += d[l];                      // dL/db
 m = 0.9·m + 0.1·g;   v = 0.999·v + 0.001·g²;
 w -= lr · m̂ / (√v̂ + 1e-8);`;
 
-export function Backprop() {
+export function Backprop({ onGoal }: { onGoal?: () => void } = {}) {
   const mascot = useMascot(), mref = useRef(mascot); mref.current = mascot;
   const [saved] = useState(loadAiSettings);
   const [tab, setTab] = useState<Tab>(saved.tab);
@@ -52,7 +52,6 @@ export function Backprop() {
   const reset = (k: DataKind = kind) => { net.current = makeNet(SIZES); data.current = makeData(k); hist.current = []; cheered.current = false; setKind(k); setRunning(true); };
 
   useEffect(() => { saveAiSettings({ tab, kind, opt, lr }); }, [tab, kind, opt, lr]);
-  useEffect(() => { mref.current.react("wave", "Welcome to the lab! Watch the loss fall."); }, []);
   useEffect(() => {
     if (!running) return;
     let id = 0;
@@ -73,6 +72,8 @@ export function Backprop() {
     if (!cheered.current && hist.current.length > 30 && loss < 0.12) { cheered.current = true; mref.current.react("cheer", "Loss under 0.12! The network just figured it out!"); }
   });
 
+  useEffect(() => { if (kind === "xor" && hist.current.length > 30 && loss < 0.12) onGoal?.(); });
+
   useEffect(() => { // decision boundary
     const c = cv.current; if (!c) return; const g = c.getContext("2d")!, S = 44, cell = c.width / S;
     for (let i = 0; i < S; i++) for (let j = 0; j < S; j++) {
@@ -89,7 +90,8 @@ export function Backprop() {
   const bwd = phase === "bwd", n = net.current;
   const pts = hist.current.map((v, i) => `${(i / 500) * 300},${70 - Math.min(1, v / 0.8) * 66}`).join(" ");
 
-  return (
+  return (<>
+    <p>Train the network on XOR until the loss drops below 0.12.</p>
     <div className="ail-grid">
       <div className="ail-card">
         <div className="ail-tabs">{(["story", "math", "code"] as Tab[]).map((t) => <button key={t} className={`ail-tab ${tab === t ? "on" : ""}`} onClick={() => setTab(t)}>{t === "story" ? "📜 The story" : t === "math" ? "∑ The math" : "</> The code"}</button>)}</div>
@@ -140,5 +142,5 @@ export function Backprop() {
         </div>
       </div>
     </div>
-  );
+  </>);
 }
