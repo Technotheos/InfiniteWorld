@@ -2,18 +2,16 @@ import { useState, type ComponentType } from "react";
 import { ArrowLeft, MessageCircle } from "lucide-react";
 import { NeuralBackdrop } from "./NeuralBackdrop";
 import { Backprop } from "./Backprop";
+import { Topic } from "./Topic";
+import { LESSONS } from "./lessons";
 import "./ai-lab.css";
 import { UserAvatar } from "../components/Avatar";
 
-interface Lesson { id: string; title: string; icon: string; Component?: ComponentType }
-// Add a lesson: build a component, then register it here. Lessons without a Component show as "soon".
-const LESSONS: Lesson[] = [
-  { id: "backprop", title: "Backpropagation", icon: "🧠", Component: Backprop },
-];
+const ICONS: Record<string, string> = { backprop: "🧠", attention: "👁️", bpe: "🔤", diffusion: "🌫️", ppo: "🎯" };
 
 export function AILab({ username, onLeave, onDiscuss }: { username: string; onLeave: () => void; onDiscuss: () => void }) {
   const [id, setId] = useState("backprop");
-  const Active = LESSONS.find((l) => l.id === id)?.Component;
+  const lesson = LESSONS.find((l) => l.id === id)!;
   return (
     <div className="ail">
       <NeuralBackdrop />
@@ -29,9 +27,9 @@ export function AILab({ username, onLeave, onDiscuss }: { username: string; onLe
           <p className="ail-sub">Skip the hype. Each lesson opens one famous algorithm: the problem that stalled researchers, the idea that broke it, the math, the code, and a live model you can break.</p>
         </header>
         <nav className="ail-tabs" aria-label="Lessons">
-          {LESSONS.map((l) => <button key={l.id} className={`ail-tab ${id === l.id ? "on" : ""} ${l.Component ? "" : "soon"}`} disabled={!l.Component} onClick={() => setId(l.id)}>{l.icon} {l.title}{l.Component ? "" : " · soon"}</button>)}
+          {LESSONS.map((l) => <button key={l.id} className={`ail-tab ${id === l.id ? "on" : ""}`} onClick={() => setId(l.id)}>{ICONS[l.id]} {l.title}</button>)}
         </nav>
-        {Active && <Active />}
+        {id === "backprop" ? <Backprop /> : <Topic key={id} lesson={lesson} />}
       </div>
     </div>
   );
