@@ -4,11 +4,11 @@ import { useMascot } from "../mascot";
 
 const SIZES = [2, 6, 6, 1], NX = [55, 155, 255, 355];
 const ny = (l: number, i: number) => 130 + (i - (SIZES[l] - 1) / 2) * 34;
-type Tab = "story" | "math" | "code";
+type Tab = "story" | "math" | "trace" | "depth" | "code";
 
 /** The lab remembers your tab, data set, optimizer and learning rate between visits. */
 const AI_KEY = "iw.ai.backprop";
-const TABS: Tab[] = ["story", "math", "code"], KINDS: DataKind[] = ["circles", "xor", "spiral"], OPTS: Opt[] = ["sgd", "adam"];
+const TABS: Tab[] = ["story", "math", "trace", "depth", "code"], KINDS: DataKind[] = ["circles", "xor", "spiral"], OPTS: Opt[] = ["sgd", "adam"];
 function loadAiSettings(): { tab: Tab; kind: DataKind; opt: Opt; lr: number } {
   const d = { tab: "story" as Tab, kind: "circles" as DataKind, opt: "adam" as Opt, lr: 0.05 };
   try {
@@ -23,6 +23,13 @@ function loadAiSettings(): { tab: Tab; kind: DataKind; opt: Opt; lr: number } {
 }
 function saveAiSettings(s: object) { try { localStorage.setItem(AI_KEY, JSON.stringify(s)); } catch { /* private mode */ } }
 
+const HINTS = [
+  "A straight line can’t split XOR. The hidden layers have to bend the boundary.",
+  "Open Trace one weight, pause, and check that the two gradients match.",
+  "Choose XOR with Adam, learning rate near 0.05, and watch the loss drop.",
+];
+const e = (v: number) => v.toExponential(3);
+
 const CODE = `// the whole of backprop, from scratch (see nn.ts)
 d[L] = a[L] - y;                       // output error
 for (let l = L - 1; l >= 1; l--)       // walk backwards
@@ -35,7 +42,7 @@ gradb[l] += d[l];                      // dL/db
 m = 0.9·m + 0.1·g;   v = 0.999·v + 0.001·g²;
 w -= lr · m̂ / (√v̂ + 1e-8);`;
 
-export function Backprop({ onGoal }: { onGoal?: () => void } = {}) {
+export function Backprop() {
   const mascot = useMascot(), mref = useRef(mascot); mref.current = mascot;
   const [saved] = useState(loadAiSettings);
   const [tab, setTab] = useState<Tab>(saved.tab);
@@ -46,12 +53,14 @@ export function Backprop({ onGoal }: { onGoal?: () => void } = {}) {
   const [phase, setPhase] = useState<"fwd" | "bwd">("fwd");
   const [sample, setSample] = useState(0);
   const [, setTick] = useState(0);
+  const [hint, setHint] = useState(0);
   const net = useRef<Net>(makeNet(SIZES)), data = useRef<Pt[]>(makeData(saved.kind)), hist = useRef<number[]>([]), cheered = useRef(false);
   const cv = useRef<HTMLCanvasElement>(null);
 
   const reset = (k: DataKind = kind) => { net.current = makeNet(SIZES); data.current = makeData(k); hist.current = []; cheered.current = false; setKind(k); setRunning(true); };
 
   useEffect(() => { saveAiSettings({ tab, kind, opt, lr }); }, [tab, kind, opt, lr]);
+  useEffect(() => { mref.current.react("wave", "Welcome to the lab! Watch the loss fall."); }, []);
   useEffect(() => {
     if (!running) return;
     let id = 0;
@@ -72,8 +81,6 @@ export function Backprop({ onGoal }: { onGoal?: () => void } = {}) {
     if (!cheered.current && hist.current.length > 30 && loss < 0.12) { cheered.current = true; mref.current.react("cheer", "Loss under 0.12! The network just figured it out!"); }
   });
 
-  useEffect(() => { if (kind === "xor" && hist.current.length > 30 && loss < 0.12) onGoal?.(); });
-
   useEffect(() => { // decision boundary
     const c = cv.current; if (!c) return; const g = c.getContext("2d")!, S = 44, cell = c.width / S;
     for (let i = 0; i < S; i++) for (let j = 0; j < S; j++) {
@@ -90,11 +97,17 @@ export function Backprop({ onGoal }: { onGoal?: () => void } = {}) {
   const bwd = phase === "bwd", n = net.current;
   const pts = hist.current.map((v, i) => `${(i / 500) * 300},${70 - Math.min(1, v / 0.8) * 66}`).join(" ");
 
-  return (<>
-    <p>Train the network on XOR until the loss drops below 0.12.</p>
+  // chain rule for one weight (input x → first hidden neuron), checked by nudging that weight
+  const w0 = n.W[0][0], h = 1e-5;
+  const lossAt = (w: number) => { n.W[0][0] = w; const y = forward(n, [pt.x, pt.y])[SIZES.length - 1][0]; n.W[0][0] = w0; return -(pt.c * Math.log(y + 1e-12) + (1 - pt.c) * Math.log(1 - y + 1e-12)); };
+  const analytic = d[1][0] * a[0][0], numeric = (lossAt(w0 + h) - lossAt(w0 - h)) / (2 * h);
+  const size = d.slice(1).map((v) => Array.from(v).reduce((t, x) => t + Math.abs(x), 0) / v.length);
+  const curve = (fn: (z: number) => number) => Array.from({ length: 81 }, (_, i) => `${i * 3.75},${60 - fn((i - 40) / 10) * 50}`).join(" ");
+
+  return (
     <div className="ail-grid">
       <div className="ail-card">
-        <div className="ail-tabs">{(["story", "math", "code"] as Tab[]).map((t) => <button key={t} className={`ail-tab ${tab === t ? "on" : ""}`} onClick={() => setTab(t)}>{t === "story" ? "📜 The story" : t === "math" ? "∑ The math" : "</> The code"}</button>)}</div>
+        <div className="ail-tabs">{TABS.map((t) => <button key={t} className={`ail-tab ${tab === t ? "on" : ""}`} onClick={() => setTab(t)}>{t === "story" ? "📜 The story" : t === "math" ? "∑ The math" : t === "trace" ? "🔍 Trace one weight" : t === "depth" ? "📉 Vanishing gradient" : "</> The code"}</button>)}</div>
         {tab === "story" && (<>
           <h3>A 1969 book nearly killed neural networks</h3>
           <p className="ail-p">Minsky & Papert proved a single-layer perceptron cannot learn XOR. The fix was obvious, add hidden layers, but nobody knew how to train them: how much blame does a weight in layer 1 deserve for an error at the output?</p>
@@ -108,12 +121,30 @@ export function Backprop({ onGoal }: { onGoal?: () => void } = {}) {
           <code className="ail-eq">δ⁽ᴸ⁾ = ŷ − y<small>sigmoid's derivative cancels with the loss's: a beautiful simplification</small></code>
           <code className="ail-eq">δ⁽ˡ⁾ = ( W⁽ˡ⁺¹⁾ᵀ δ⁽ˡ⁺¹⁾ ) ⊙ ( 1 − a⁽ˡ⁾² )<small>the chain rule: send error back through the weights, scale by tanh'</small></code>
           <code className="ail-eq">∂L/∂W⁽ˡ⁾ = δ⁽ˡ⁾ a⁽ˡ⁻¹⁾ᵀ<small>each weight's blame = error at its output × signal at its input</small></code>
-          <p className="ail-p">Because (1 − a²) is at most 1, every layer the error crosses can only shrink it. Adam rescales each weight's step by its own gradient history, which is why it escapes where plain SGD crawls.</p>
+          <p className="ail-p">Why is δ⁽ᴸ⁾ so clean? ∂L/∂ŷ = (ŷ − y) / (ŷ(1 − ŷ)) and the sigmoid’s slope is ŷ(1 − ŷ). Multiply them and the denominator cancels.</p>
+          <p className="ail-p">Cost: one forward and one backward pass give every gradient at once. Nudging weights one at a time would need two passes per weight.</p>
+          <p className="ail-p">Adam rescales each weight's step by its own gradient history, which is why it escapes where plain SGD crawls.</p>
+        </>)}
+        {tab === "trace" && (<>
+          <h3>One weight, real numbers</h3>
+          <p className="ail-p">This weight joins input x to the top neuron of hidden layer 1. Pause training to study it.</p>
+          <code className="ail-eq">w = {w0.toFixed(4)}<small>sample ({pt.x.toFixed(2)}, {pt.y.toFixed(2)}), label {pt.c}, prediction {a[SIZES.length - 1][0].toFixed(3)}</small></code>
+          <code className="ail-eq">∂L/∂w = δ × x = {e(d[1][0])} × {a[0][0].toFixed(3)} = {e(analytic)}<small>backpropagation</small></code>
+          <code className="ail-eq">[L(w+h) − L(w−h)] / 2h = {e(numeric)}<small>brute force: nudge w by h = 0.00001 and measure the loss</small></code>
+          <p className="ail-p">The two agree. This is a gradient check, the standard way to test a hand-written backward pass.</p>
+        </>)}
+        {tab === "depth" && (<>
+          <h3>Why deep networks were hard to train</h3>
+          <svg viewBox="0 0 300 70" width="100%" role="img" aria-label="tanh and its slope"><polyline points={curve(Math.tanh)} fill="none" stroke="#22d3ee" /><polyline points={curve((z) => 1 - Math.tanh(z) ** 2)} fill="none" stroke="#f472b6" /></svg>
+          <p className="ail-p"><b style={{ color: "#22d3ee" }}>tanh</b> flattens at both ends, so its <b style={{ color: "#f472b6" }}>slope</b> falls towards 0. Backprop multiplies by that slope (and by the weights) at every layer.</p>
+          {size.map((v, i) => <code className="ail-eq" key={i}>layer {i + 1}: mean |δ| = {e(v)}</code>)}
+          <p className="ail-p">If those factors are usually below 1, the signal shrinks exponentially with depth: 0.25¹⁰ is about 0.000001. If they are above 1, it explodes. ReLU, careful initialisation, normalisation and residual connections all help keep it usable. This small network is too shallow to suffer much.</p>
         </>)}
         {tab === "code" && (<><h3>No framework. This is the real thing.</h3><div className="ail-code">{CODE}</div><p className="ail-p">The same code runs the demo on the right. Open <code>ai-lab/nn.ts</code> and change the activation to ReLU to see what breaks.</p></>)}
       </div>
 
       <div className="ail-card">
+        <div className="ail-row" style={{ marginBottom: 10 }}><button className="ail-btn" onClick={() => { mref.current.say(HINTS[hint % 3], 9000); if (mref.current.hidden) mref.current.setHidden(false); setHint(hint + 1); }}>🔥 Ask Embo for a hint</button>{hint > 0 && <span className="ail-p">{HINTS[(hint - 1) % 3]}</span>}</div>
         <h3>Live network · {phase === "fwd" ? "forward pass →" : "← backward pass"}</h3>
         <svg viewBox="0 0 410 260" width="100%" role="img" aria-label="Network diagram">
           {SIZES.slice(0, -1).map((_, l) => Array.from({ length: SIZES[l] }).map((_, i) => Array.from({ length: SIZES[l + 1] }).map((_, j) => {
@@ -142,5 +173,5 @@ export function Backprop({ onGoal }: { onGoal?: () => void } = {}) {
         </div>
       </div>
     </div>
-  </>);
+  );
 }
