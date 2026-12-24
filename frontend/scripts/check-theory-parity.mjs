@@ -27,7 +27,7 @@ const divs = [...go.matchAll(/studioDelayDivs = map\[string\]bool\{([^}]*)\}/g)]
 const goDivs = [...divs.matchAll(/"([^"]+)":\s*true/g)].map((m) => m[1]).sort();
 assert.deepEqual(goDivs, T.DELAY_DIVS.map((d) => d.id).sort(), 'delay divisions differ between Go and TS');
 
-// limits
+// limits.
 const num = (name) => Number(go.match(new RegExp(`${name}\\s*=\\s*(\\d+)`))[1]);
 assert.equal(num('studioMinPitch'), T.PITCH_MIN);
 assert.equal(num('studioMaxPitch'), T.PITCH_MAX);
