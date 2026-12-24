@@ -37,3 +37,9 @@
 @media(prefers-reduced-motion:reduce){.ail *{animation:none!important}}
 
 @media(max-width:640px){.ail-wrap{padding:14px 12px 90px}.ail-card{padding:14px;border-radius:16px}.ail-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.ail-tab{white-space:nowrap;flex:none}.ail-btn{padding:10px 14px}}
+.ail-quest{margin-top:16px}
+.ail-meter{height:6px;margin-top:8px;border-radius:99px;background:#02040e;overflow:hidden}
+.ail-meter b{display:block;height:100%;background:linear-gradient(90deg,var(--cy),var(--vi),var(--pk));transition:width .6s}
+.ail-q{padding:10px 0;border-bottom:1px solid var(--line)}
+.ail-line{display:block;width:100%;text-align:left;white-space:pre;overflow-x:auto;padding:7px 12px;background:#02040e;color:#bfe9ff;border:1px solid var(--line);font:12.5px ui-monospace,Menlo,monospace;cursor:pointer}
+.ail-line:hover{border-color:var(--cy)}
