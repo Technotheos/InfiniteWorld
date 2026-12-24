@@ -5,6 +5,8 @@ import { Backprop } from "./Backprop";
 import { Topic } from "./Topic";
 import { LESSONS } from "./lessons";
 import "./ai-lab.css";
+import { Quest } from "./Quest";
+import { BACKPROP } from "./backpropDeep";
 import { UserAvatar } from "../components/Avatar";
 
 const ICONS: Record<string, string> = { backprop: "🧠", attention: "👁️", bpe: "🔤", diffusion: "🌫️", ppo: "🎯" };
@@ -30,6 +32,7 @@ export function AILab({ username, onLeave, onDiscuss }: { username: string; onLe
           {LESSONS.map((l) => <button key={l.id} className={`ail-tab ${id === l.id ? "on" : ""}`} onClick={() => setId(l.id)}>{ICONS[l.id]} {l.title}</button>)}
         </nav>
         {id === "backprop" ? <Backprop /> : <Topic key={id} lesson={lesson} />}
+        {id === "backprop" && <Quest id={id} deep={BACKPROP} />}
       </div>
     </div>
   );
