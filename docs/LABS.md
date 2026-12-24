@@ -19,6 +19,7 @@ math, the code, and a live model you can poke.
   XOR and spiral data. The vanishing gradient problem is visible in the animation.
 - **From scratch.** The network (`ai-lab/nn.ts`) uses no ML libraries. It implements tanh and sigmoid layers, binary
   cross-entropy, backprop and Adam.
+  **we will have courses, and lessons like in huggingface soon**
 - **Own theme.** A "Neural Aurora" look (cyan, violet and pink on deep space) with an animated neural-field background.
 - **Easy to extend.** Build a lesson component and set it as the `Component` of an entry in the `LESSONS` list in
   `ai-lab/AILab.tsx`. Entries without a component show as planned: Attention and Transformers, Tokenization (BPE),
