@@ -34,8 +34,8 @@ var (
 	DMOpenHandler       = AuthMiddleware(dmOpenHandler)
 	searchQueryRe       = regexp.MustCompile(`^[a-z0-9_.-]+$`)
 	socialNameRe        = regexp.MustCompile(`^[a-z0-9_.-]{3,32}$`)
-	socialActionLimiter = newRateLimiter(60, time.Minute) // follow/unfollow/dm per user
-	socialSearchLimiter = newRateLimiter(40, time.Minute)
+	socialActionLimiter = newRateLimiter(60, time.Minute).named("http.social_action") // follow/unfollow/dm per user
+	socialSearchLimiter = newRateLimiter(40, time.Minute).named("http.social_search")
 )
 
 // cleanName lower-cases (usernames are stored lower-case) and validates.
