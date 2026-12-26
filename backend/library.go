@@ -61,7 +61,7 @@ type songLibrary struct {
 }
 
 var (
-	libUploadLimiter = newRateLimiter(100, time.Hour)
+	libUploadLimiter = newRateLimiter(100, time.Hour).named("http.library_upload")
 	errLibFull       = errors.New("the song library is full; remove a song first")
 )
 
