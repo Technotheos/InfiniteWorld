@@ -29,7 +29,7 @@ const (
 var (
 	chatQueue          = make(chan chatRecord, chatQueueSize)
 	chatDropped        atomic.Int64
-	chatHistoryLimiter = newRateLimiter(60, time.Minute)
+	chatHistoryLimiter = newRateLimiter(60, time.Minute).named("http.chat_history")
 
 	ChatHistoryHandler = AuthMiddleware(chatHistoryHandler)
 	StreakHandler      = AuthMiddleware(streakHandler)
