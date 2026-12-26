@@ -12,6 +12,14 @@ import (
 )
 
 func main() {
+	// Offline tools (replay.go): no database, no secrets.
+	if len(os.Args) > 1 && (os.Args[1] == "replay" || os.Args[1] == "replay-diff") {
+		if err := runReplayCLI(os.Args[1:], os.Stdout); err != nil {
+			log.Fatalf("%v", err)
+		}
+		return
+	}
+
 	// Loads JWT_SECRET and ALLOWED_ORIGINS; refuses to start if the secret is weak/missing.
 	if err := InitAuth(); err != nil {
 		log.Fatalf("auth init failed: %v", err)
@@ -57,6 +65,7 @@ func main() {
 	mux.HandleFunc("/api/admin/users/enable", AdminEnableHandler)
 	mux.HandleFunc("/api/admin/users/revoke", AdminRevokeHandler)
 	mux.HandleFunc("/api/admin/audit", AdminAuditHandler)
+	mux.HandleFunc("/api/admin/telemetry", AdminTelemetryHandler)
 	mux.HandleFunc("/api/me", MeHandler)
 	mux.HandleFunc("/api/me/profile", BioHandler)
 	mux.HandleFunc("/api/me/avatar", AvatarUploadHandler)
@@ -109,6 +118,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	go sessionJanitor(ctx)
+	go telemetryLoop(ctx)
 	go runChatJanitor(ctx)
 
 	// The chat writer outlives ctx so it can save the last messages after the
@@ -142,6 +152,7 @@ func main() {
 		log.Printf("shutdown error: %v", err)
 	}
 	studio.saveAll() // keep the last few seconds of studio work
+	flushTelemetry(context.Background())
 	stopWriter()
 	select {
 	case <-writerDone:
