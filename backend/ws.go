@@ -31,7 +31,7 @@ const (
 
 var (
 	roomIDRe  = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-	wsLimiter = newRateLimiter(60, time.Minute) // connection attempts per IP
+	wsLimiter = newRateLimiter(60, time.Minute).named("ws.connect") // connection attempts per IP
 
 	errTooManyConns = errors.New("too many connections for this user")
 	errTooManyRooms = errors.New("server room limit reached")
@@ -76,6 +76,7 @@ type Client struct {
 	send     chan []byte
 	done     chan struct{}
 	once     sync.Once
+	drop     sync.Once // count a slow client once (telemetry.go)
 	expiry   *time.Timer
 }
 
@@ -91,7 +92,10 @@ func (c *Client) close() {
 type bucket struct {
 	tokens, max, rate float64
 	last              time.Time
+	name              string // what a refusal is counted as; "" is not counted
 }
+
+func (b *bucket) named(name string) *bucket { b.name = name; return b }
 
 func newBucket(rate, max float64) *bucket {
 	return &bucket{tokens: max, max: max, rate: rate, last: time.Now()}
@@ -102,6 +106,9 @@ func (b *bucket) allow() bool {
 	b.tokens = math.Min(b.max, b.tokens+now.Sub(b.last).Seconds()*b.rate)
 	b.last = now
 	if b.tokens < 1 {
+		if b.name != "" {
+			telemetry.hit("ratelimit." + b.name)
+		}
 		return false
 	}
 	b.tokens--
@@ -123,7 +130,7 @@ func (c *Client) readPump(m *Manager) {
 		return c.conn.SetReadDeadline(time.Now().Add(pongWait))
 	})
 
-	limiter := newBucket(msgRatePerSec, msgBurst)
+	limiter := newBucket(msgRatePerSec, msgBurst).named("ws.chat")
 
 	for {
 		_, raw, err := c.conn.ReadMessage()
@@ -252,6 +259,7 @@ func (r *Room) broadcast(sender *Client, data []byte) {
 		select {
 		case c.send <- data:
 		default:
+			dropped("chat", c.done, &c.drop)
 			go c.close() // slow consumer: disconnect instead of blocking the room
 		}
 	}
