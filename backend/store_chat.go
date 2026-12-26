@@ -110,8 +110,9 @@ func (s *pgStore) SaveChat(ctx context.Context, recs []chatRecord) error {
 	_, err := s.pool.Exec(ctx,
 		`INSERT INTO chat_messages (room_id, sender_id, content, created_at)
 		 SELECT t.rm, u.id, t.body, t.ts
-		   FROM unnest($1::text[], $2::text[], $3::text[], $4::timestamptz[]) AS t(rm, snd, body, ts)
-		   JOIN users u ON u.username = t.snd`,
+		   FROM unnest($1::text[], $2::text[], $3::text[], $4::timestamptz[]) WITH ORDINALITY AS t(rm, snd, body, ts, ord)
+		   JOIN users u ON u.username = t.snd
+		  ORDER BY t.ord`, // the join may reorder rows, and ids must follow the order the messages were sent in
 		rooms, senders, bodies, times)
 	return err
 }
