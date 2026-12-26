@@ -83,28 +83,33 @@ type GameRoom struct {
 	live atomic.Int32
 
 	// Everything below is owned by run() and never touched elsewhere.
-	rng      *rand.Rand
-	players  map[string]*gamePlayer
-	order    []string
-	host     string
-	phase    string
-	phaseEnd time.Time
-	idx      int
-	mission  Mission
-	reveal   *RevealView
-	final    *FinalView
-	done     []bool // per finished mission: did anyone score?
-	chat     []ChatMsg
-	chatSeq  int
-	dirty    bool
-	urgent   bool
-	lastSend time.Time
-	stop     bool
+	seed      int64
+	rec       *replayLog // nil unless REPLAY_DIR is set (replay_game.go)
+	replaying bool       // playing a log back: nobody is really there
+	at        time.Time  // when the input being handled arrived
+	rng       *rand.Rand
+	players   map[string]*gamePlayer
+	order     []string
+	host      string
+	phase     string
+	phaseEnd  time.Time
+	idx       int
+	mission   Mission
+	reveal    *RevealView
+	final     *FinalView
+	done      []bool // per finished mission: did anyone score?
+	chat      []ChatMsg
+	chatSeq   int
+	dirty     bool
+	urgent    bool
+	lastSend  time.Time
+	stop      bool
 }
 
 func newGameRoom(code string, def *MapDef, public bool, seed int64) *GameRoom {
 	r := &GameRoom{
 		code: code, def: def, public: public, created: time.Now(),
+		seed:    seed,
 		inbox:   make(chan roomEvent, 256),
 		closed:  make(chan struct{}),
 		rng:     rand.New(rand.NewSource(seed)),
@@ -165,16 +170,9 @@ func (r *GameRoom) run() {
 	for !r.stop {
 		select {
 		case ev := <-r.inbox:
-			switch ev.kind {
-			case evJoin:
-				r.onJoin(ev)
-			case evLeave:
-				r.onLeave(ev.c)
-			case evMsg:
-				r.onMsg(ev)
-			}
+			r.apply(ev, time.Now())
 		case <-ticker.C:
-			r.tick(time.Now())
+			r.applyTick(time.Now())
 		}
 		r.flush(time.Now())
 	}
@@ -245,7 +243,9 @@ func (r *GameRoom) onJoin(ev roomEvent) {
 
 	hello := HelloView{Protocol: protocolVersion, You: c.name, Chat: append([]ChatMsg(nil), r.chat...)}
 	r.sendTo(p, Envelope{V: protocolVersion, Type: "hello", Payload: hello})
-	presenceHub.SetRoom(p.name, RoomRef{Code: r.code, Map: r.def.ID, Name: r.def.Name, Public: r.public})
+	if !r.replaying {
+		presenceHub.SetRoom(p.name, RoomRef{Code: r.code, Map: r.def.ID, Name: r.def.Name, Public: r.public})
+	}
 	r.syncCounters()
 	r.urgent = true
 }
@@ -257,7 +257,9 @@ func (r *GameRoom) onLeave(c *gameClient) {
 	}
 	p.client = nil
 	p.voiceOn, p.mic, p.cam = false, false, false
-	presenceHub.ClearRoom(p.name, r.code)
+	if !r.replaying {
+		presenceHub.ClearRoom(p.name, r.code)
+	}
 	if r.phase == phaseLobby || r.phase == phaseFinished || p.spectator || r.phase == phaseCountdown {
 		delete(r.players, p.name)
 		r.removeFromOrder(p.name)
@@ -274,7 +276,7 @@ func (r *GameRoom) onLeave(c *gameClient) {
 		return
 	}
 	if r.phase == phaseLobby {
-		r.maybeStart(time.Now())
+		r.maybeStart(r.now())
 	}
 	r.syncCounters()
 	r.urgent = true
@@ -316,7 +318,7 @@ func (r *GameRoom) onMsg(ev roomEvent) {
 	if p == nil {
 		return
 	}
-	now := time.Now()
+	now := r.now()
 	switch ev.msg.Type {
 	case "ready":
 		var v struct {
