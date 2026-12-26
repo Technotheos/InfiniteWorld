@@ -90,6 +90,7 @@ func (h *GameHub) newRoomLocked(def *MapDef, public bool) (*GameRoom, error) {
 		code = randomCodeN(n)
 	}
 	room := newGameRoom(code, def, public, randomSeed())
+	room.rec = newReplayLog("game")
 	room.onClose = func() {
 		h.mu.Lock()
 		if h.rooms[code] == room {
@@ -210,12 +211,15 @@ type gameClient struct {
 	done   chan struct{}
 	once   sync.Once
 	expiry *time.Timer
+	drop   sync.Once // count a slow client once (telemetry.go)
 }
 
 func (c *gameClient) close() {
 	c.once.Do(func() {
 		close(c.done)
-		c.conn.Close()
+		if c.conn != nil { // nil while a log is being replayed
+			c.conn.Close()
+		}
 	})
 }
 
@@ -224,6 +228,7 @@ func (c *gameClient) push(data []byte) {
 	select {
 	case c.send <- data:
 	default:
+		dropped("game", c.done, &c.drop)
 		go c.close()
 	}
 }
@@ -241,8 +246,8 @@ func (c *gameClient) readPump() {
 	c.conn.SetPongHandler(func(string) error {
 		return c.conn.SetReadDeadline(time.Now().Add(pongWait))
 	})
-	limiter := newBucket(gameMsgRate, gameMsgBurst)
-	rtcLimiter := newBucket(rtcMsgRate, rtcMsgBurst)
+	limiter := newBucket(gameMsgRate, gameMsgBurst).named("ws.game")
+	rtcLimiter := newBucket(rtcMsgRate, rtcMsgBurst).named("ws.game_rtc")
 	for {
 		_, raw, err := c.conn.ReadMessage()
 		if err != nil {
