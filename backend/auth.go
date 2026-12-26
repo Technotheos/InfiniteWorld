@@ -50,8 +50,8 @@ var (
 	// (login, signup, refresh): 30/minute. `apiLimiter` covers requests that
 	// already carry a valid login, which are far less abusable and must not break
 	// people sharing an address (an office, a school, a phone hotspot): 300/minute.
-	limiter    = newRateLimiter(30, time.Minute)
-	apiLimiter = newRateLimiter(300, time.Minute)
+	limiter    = newRateLimiter(30, time.Minute).named("http.auth")
+	apiLimiter = newRateLimiter(300, time.Minute).named("http.api")
 	// Lockout is keyed by username+IP, so a stranger cannot lock YOU out by
 	// failing from their own address. lockoutUser is the per-username ceiling
 	// (a distributed guessing attack) and is much higher.
@@ -338,7 +338,10 @@ type rateLimiter struct {
 	hits   map[string][]time.Time
 	limit  int
 	window time.Duration
+	name   string // what a refusal is counted as; "" is not counted
 }
+
+func (rl *rateLimiter) named(name string) *rateLimiter { rl.name = name; return rl }
 
 func newRateLimiter(limit int, window time.Duration) *rateLimiter {
 	return &rateLimiter{hits: make(map[string][]time.Time), limit: limit, window: window}
@@ -367,6 +370,9 @@ func (rl *rateLimiter) allow(key string) bool {
 	}
 	if len(recent) >= rl.limit {
 		rl.hits[key] = recent
+		if rl.name != "" {
+			telemetry.hit("ratelimit." + rl.name)
+		}
 		return false
 	}
 	rl.hits[key] = append(recent, now)
