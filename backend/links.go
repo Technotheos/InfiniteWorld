@@ -44,8 +44,8 @@ var (
 	// that account, out of guessing for 10 more. A person who mistypes a code a few times never notices it.
 	codeGuard = newFailGuard(20, 10*time.Minute, 10*time.Minute)
 
-	inviteMintLimiter   = newRateLimiter(30, time.Hour)
-	inviteRedeemLimiter = newRateLimiter(30, time.Minute)
+	inviteMintLimiter   = newRateLimiter(30, time.Hour).named("http.invite_create")
+	inviteRedeemLimiter = newRateLimiter(30, time.Minute).named("http.invite_redeem")
 	invites             = &inviteStore{m: map[string]*invite{}}
 )
 
