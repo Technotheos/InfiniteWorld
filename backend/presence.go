@@ -62,6 +62,7 @@ type lobbyClient struct {
 	done   chan struct{}
 	once   sync.Once
 	expiry *time.Timer
+	drop   sync.Once // count a slow client once (telemetry.go)
 }
 
 func (c *lobbyClient) close() {
@@ -75,6 +76,7 @@ func (c *lobbyClient) push(data []byte) {
 	select {
 	case c.send <- data:
 	default:
+		dropped("lobby", c.done, &c.drop)
 		go c.close() // cannot keep up: drop it rather than block the hub
 	}
 }
@@ -407,7 +409,7 @@ func (c *lobbyClient) readPump() {
 	c.conn.SetPongHandler(func(string) error {
 		return c.conn.SetReadDeadline(time.Now().Add(pongWait))
 	})
-	limiter := newBucket(lobbyMsgRate, lobbyMsgBurst)
+	limiter := newBucket(lobbyMsgRate, lobbyMsgBurst).named("ws.lobby")
 	for {
 		_, raw, err := c.conn.ReadMessage()
 		if err != nil {
