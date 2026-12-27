@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ArrowLeft, MessageSquare } from 'lucide-react';
+import { ImportedSpecimens } from './ImportedSpecimens';
 import './teardown.css';
 import { UserAvatar } from '../components/Avatar';
 import { usePrefs } from '../hooks/usePrefs';
@@ -171,6 +172,7 @@ export default function TeardownBay({ username, onLeave, onDiscuss }: TeardownBa
                     </div>
                   </div>
                   <Rack cases={cases} reduce={!ambient} onOpen={openCase} />
+                  <ImportedSpecimens />
                 </section>
               </motion.main>
             )}
