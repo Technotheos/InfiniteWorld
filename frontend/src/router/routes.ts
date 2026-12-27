@@ -18,6 +18,7 @@
  *   /lab/trace/:case       one Trace Lab case
  *   /chat/:room            the live chat that goes with a lab
  *   /invite/:token         a single-use invitation (the token is a credential)
+ *   /song/:id              one song from the shared library
  *   /settings  /admin
  */
 
@@ -27,6 +28,7 @@ export const CODE_RE = /^[A-Z0-9]{4,12}$/;
 export const TOKEN_RE = /^[A-Za-z0-9_-]{22,64}$/;
 export const USERNAME_RE = /^[a-z0-9_.-]{3,32}$/;
 export const CASE_RE = /^[a-z0-9-]{1,40}$/;
+export const SONG_RE = /^[A-Za-z0-9_-]{6,64}$/;
 
 /** The only chat rooms a URL may open. Anything else is a 404, never a socket. */
 export const CHAT_ROOMS = ['ai-deep-dive', 'zeroday-websec', 'trace-forensics'] as const;
@@ -45,6 +47,7 @@ export type Route =
   | { name: 'lab-trace'; caseId: string | null }
   | { name: 'chat'; room: ChatRoom }
   | { name: 'invite'; token: string }
+  | { name: 'song'; id: string }
   | { name: 'settings' }
   | { name: 'admin' }
   | { name: 'notfound' };
@@ -65,6 +68,7 @@ export const paths = {
   labTrace: (caseId?: string | null) => (caseId ? `/lab/trace/${encodeURIComponent(caseId)}` : '/lab/trace'),
   chat: (room: ChatRoom) => `/chat/${room}`,
   invite: (token: string) => `/invite/${encodeURIComponent(token)}`,
+  song: (id: string) => `/song/${encodeURIComponent(id)}`,
   settings: () => '/settings',
   admin: () => '/admin',
 };
@@ -113,6 +117,7 @@ export function matchRoute(pathname: string): Route {
     return (CHAT_ROOMS as readonly string[]).includes(b) ? { name: 'chat', room: b as ChatRoom } : { name: 'notfound' };
   }
   if (n === 2 && a === 'invite' && b) return TOKEN_RE.test(b) ? { name: 'invite', token: b } : { name: 'notfound' };
+  if (n === 2 && a === 'song' && b) return SONG_RE.test(b) ? { name: 'song', id: b } : { name: 'notfound' };
   return { name: 'notfound' };
 }
 
@@ -131,6 +136,7 @@ export function canonicalPath(r: Route): string | null {
     case 'lab-trace': return paths.labTrace(r.caseId);
     case 'chat': return paths.chat(r.room);
     case 'invite': return paths.invite(r.token);
+    case 'song': return paths.song(r.id);
     case 'settings': return paths.settings();
     case 'admin': return paths.admin();
     default: return null;
