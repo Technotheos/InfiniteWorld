@@ -1,5 +1,6 @@
+import './layers.css';
 import type { CSSProperties } from 'react';
-import { LAYERS, type LayerId } from './missions';
+import { LAYERS, type LayerId } from './layers';
 
 interface Props {
   /** Distance between plates in px. 0 is a sealed object. */
