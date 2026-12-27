@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { GuideLink } from './Guide';
+import { ShareSong } from './ShareSong';
 import { Menu } from './Menu';
 import { kitStatus, type Engine } from './audio';
 import { channelsWithContent, exportLength, MAX_REPEATS, renderExport, type RenderedFile } from './exportWav';
@@ -93,7 +94,7 @@ export function ExportPanel({ engine, code, ready }: Props) {
         <span className="sp-idx" aria-hidden="true">07</span>
         <h2>Export</h2>
         <GuideLink topic="export" />
-        <span className="sp-sub">Rendered on your device, faster than real time. Nothing is uploaded.</span>
+        <span className="sp-sub">Rendered on your device, faster than real time. Nothing is uploaded unless you share it.</span>
       </header>
 
       <div className="sp-xgrid">
@@ -172,6 +173,7 @@ export function ExportPanel({ engine, code, ready }: Props) {
                   <span className="sp-sub">{kb(f.blob.size)}</span>
                 </div>
                 <MeterRow m={f.meter} />
+                {mode === 'mix' && files.length === 1 && <ShareSong key={f.url} file={f} />}
                 {f.appliedDb !== 0 && (
                   <p className="sp-sub">
                     Level {f.appliedDb > 0 ? 'raised' : 'lowered'} {Math.abs(f.appliedDb).toFixed(1)} dB{!f.reachedTarget ? '. The target needs more headroom than the peaks allow: add a limiter or turn the loudest channel down.' : '.'}
