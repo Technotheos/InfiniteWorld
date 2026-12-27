@@ -1,3 +1,4 @@
+import './sector.css';
 import { useEffect, useRef, useState } from 'react';
 
 interface Props {
