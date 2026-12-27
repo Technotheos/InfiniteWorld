@@ -54,3 +54,11 @@ export const listAudit = (token: string, action: string, before = 0) => {
   if (before) qs.set('before', String(before));
   return apiRequest<{ events: AuditEvent[]; next: number }>(`/api/admin/audit?${qs}`, token, { method: 'GET' }, 'Could not load the audit log.');
 };
+
+export interface Telemetry {
+  since: string;
+  counts: Record<string, number>;
+}
+
+export const getTelemetry = (token: string) =>
+  apiRequest<Telemetry>('/api/admin/telemetry', token, { method: 'GET' }, 'Could not load the limit counts.');
