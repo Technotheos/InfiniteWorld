@@ -2,6 +2,7 @@
  * Every client derives the same beat from (epoch, offset, bpm) plus its own measured offset to the
  * server clock, so all rooms' lights and sounds land together. */
 
+import { assetUrl } from '../assets';
 import { delaySeconds, type Note } from './theory';
 import { loadInstrument, playNote, type NoteOpts } from './instruments';
 import { getRack, type RackSettings } from './daw/rackTypes';
@@ -330,7 +331,7 @@ export async function loadKit(id: string): Promise<void> {
   await Promise.all(
     names.map(async (n) => {
       try {
-        const res = await fetch(`${import.meta.env.BASE_URL}studio-kits/${id}/${n}.wav`);
+        const res = await fetch(assetUrl(`studio-kits/${id}/${n}.wav`));
         if (!res.ok) return;
         got.set(n, await decode(await res.arrayBuffer()));
       } catch {
