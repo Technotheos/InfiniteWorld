@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Special+Elite&display=swap');
 
 /* Trace Lab: a noir forensics desk at night. One amber lamp, CRT green, UV violet, red string. */
 .tl-root {
@@ -13,8 +12,7 @@
 .tl-root button:focus-visible, .tl-root input:focus-visible, .tl-root textarea:focus-visible, .tl-root a:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 .tl-dimtxt { color: var(--dim); font-size: .78rem; }
 .tl-warn { color: var(--warn); font-size: .82rem; margin: 6px 0 0; }
-.tl-anim { animation-play-state: running; }
-.iw-calm .tl-anim, .iw-calm .tl-flick, .iw-calm .tl-pull { animation: none !important; }
+.iw-calm .tl-flick, .iw-calm .tl-pull { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .tl-root *, .tl-root *::before, .tl-root *::after { animation: none !important; transition: none !important; } }
 
 /* ---------- atmosphere ---------- */
@@ -179,17 +177,6 @@
 
 /* UV */
 .tl-uv { border-radius: 12px; border: 1px solid rgba(167, 139, 255, .3); background: radial-gradient(ellipse at 50% 0, rgba(167, 139, 255, .12), transparent 70%), rgba(5, 4, 12, .6); padding: 8px; }
-.tl-sector { width: 100%; height: auto; max-height: 210px; display: block; overflow: visible; }
-.tl-cell { fill: rgba(124, 255, 178, .08); stroke: rgba(124, 255, 178, .14); stroke-width: .3; }
-.tl-cell.hot { fill: var(--red); stroke: #ff9aa2; filter: drop-shadow(0 0 3px var(--red)); animation: tl-hot .9s ease-out; }
-@keyframes tl-hot { 0% { transform: scale(1.8); } 100% { transform: scale(1); } }
-.tl-uvbar { fill: #c9b8ff; filter: drop-shadow(0 0 5px #a78bff); opacity: .95; }
-.tl-uvtrail { fill: url(#none); fill: rgba(167, 139, 255, .14); }
-.tl-hexbg { font: 3.4px var(--mono); fill: rgba(124, 255, 178, .28); animation: tl-hexfall 6s linear infinite; }
-@keyframes tl-hexfall { from { transform: translateY(-4px); opacity: 0; } 15% { opacity: 1; } to { transform: translateY(70px); opacity: 0; } }
-.tl-tline { stroke: rgba(255, 255, 255, .22); stroke-width: .5; }
-.tl-pin { fill: var(--red); filter: drop-shadow(0 0 2px var(--red)); }
-.tl-thread { fill: none; stroke: var(--red); stroke-width: .6; stroke-dasharray: 1; stroke-dashoffset: 1; animation: tl-draw 1.1s ease forwards; filter: drop-shadow(0 0 1.5px var(--red)); }
 .tl-uv-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
 
 /* packets */
