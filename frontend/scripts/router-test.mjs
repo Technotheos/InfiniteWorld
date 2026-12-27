@@ -24,6 +24,10 @@ assert.deepEqual(matchRoute('/lab/teardown/x'), { name: 'notfound' });
 assert.deepEqual(matchRoute('/chat/trace-forensics'), { name: 'chat', room: 'trace-forensics' });
 assert.deepEqual(matchRoute('/studio/'), { name: 'studio', code: null }, 'a trailing slash is ignored');
 
+assert.deepEqual(matchRoute('/song/abc123def456'), { name: 'song', id: 'abc123def456' });
+assert.equal(canonicalPath(matchRoute('/song/abc123def456')), '/song/abc123def456');
+assert.equal(matchRoute('/song/no spaces').name, 'notfound');
+
 /* ---- junk is a 404, never a half-parsed route ---- */
 for (const bad of ['/r', '/r/', '/r/AB', '/r/ABCDEFGHIJKLM', '/r/AB%20CD', '/r/ABC/DEF', '/u/a', '/u/has space', '/u/' + 'x'.repeat(33),
   '/lab/trace/Bad_Case', '/lab/trace/a/b', '/chat/anything-else', '/invite/short', '/invite/' + 'a'.repeat(65), '/nope', '/r/../admin', '/%2e%2e/admin'])
