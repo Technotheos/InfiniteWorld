@@ -1,17 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Login } from './components/Login';
 import { GameRoom, createRoom, quickPlay } from './game';
 import { Signup } from './components/Signup';
 import { Welcome } from './onboarding/Welcome';
 import { hasSeenWelcome } from './onboarding/profile';
 import Home from './pages/Home';
-import { ChainSecurityLab } from './game/chain-lab';
 import { useEngineStatus } from './hooks/useEngineStatus';
-import { AILab } from './ai-lab';
-import { TraceLab } from './trace-lab';
-import { TeardownBay } from './teardown-lab';
-import { CASES } from './trace-lab/cases';
-import { StudioLab } from './studio/StudioLab';
 import Settings from './pages/Settings';
 import Profile from './pages/Profile';
 import PublicProfile from './pages/PublicProfile';
@@ -24,9 +18,19 @@ import { AuthExpiredError, avatarUrl, getMe } from './components/profileApi';
 import { SocialProvider, useSocial } from './social/SocialContext';
 import { Ambient } from './sound';
 import { MusicPlayer } from './music/MusicPlayer';
+import Song from './pages/Song';
+import { LazyBoundary } from './components/LazyBoundary';
+import { CASE_LIST } from './trace-lab/catalog';
 import { startLabSync, stopLabSync } from './labSync';
 import { clearSession, getSession, logoutRemote, refreshSession, setSession, subscribe, type Session } from './session';
 import { RouterProvider, useRouter, paths, isPublicRoute, rememberIntent, takeIntent, clearIntent, readNextParam, type ChatRoom as ChatRoomId } from './router';
+
+// The labs and the studio are large, so each one is downloaded the first time it is opened.
+const ChainSecurityLab = lazy(() => import('./game/chain-lab/ChainSecurityLab'));
+const AILab = lazy(() => import('./ai-lab/AILab').then((m) => ({ default: m.AILab })));
+const TraceLab = lazy(() => import('./trace-lab/TraceLab'));
+const TeardownBay = lazy(() => import('./teardown-lab/TeardownBay'));
+const StudioLab = lazy(() => import('./studio/StudioLab').then((m) => ({ default: m.StudioLab })));
 
 /** Where "Back to the lab" goes when the chat was opened straight from a link. */
 const CHAT_PARENT: Record<ChatRoomId, string> = {
@@ -322,7 +326,7 @@ function AppInner() {
 
     case 'lab-trace': {
       // An unknown case id is a 404, not an empty desk.
-      if (route.caseId && !CASES.some((c) => c.id === route.caseId)) return <NotFound onHome={() => navigate(paths.labTrace(), { replace: true })} />;
+      if (route.caseId && !CASE_LIST.some((c) => c.id === route.caseId)) return <NotFound onHome={() => navigate(paths.labTrace(), { replace: true })} />;
       return (
         <>
           <Ambient scene="trace-lab" />
@@ -360,6 +364,9 @@ function AppInner() {
         />
       );
 
+    case 'song':
+      return <Song key={route.id} id={route.id} onHome={() => navigate(paths.home())} />;
+
     case 'invite':
       // Once spent, the invite is replaced in the history by the room it opened, so the token is not left behind.
       return <InvitePage token={route.token} onJoin={(p) => navigate(p, { replace: true })} onHome={() => navigate(paths.home(), { replace: true })} />;
@@ -371,7 +378,7 @@ function AppInner() {
 
   return (
     <>
-      {renderPage()}
+      <LazyBoundary key={route.name}>{renderPage()}</LazyBoundary>
       <MusicPlayer />
     </>
   );
