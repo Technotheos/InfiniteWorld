@@ -7,8 +7,8 @@ import { Starfield } from '../components/Starfield';
 import { usePrefs } from '../hooks/usePrefs';
 import { ApiError, AuthExpiredError, getMe, type Profile } from '../components/profileApi';
 import {
-  disableUser, enableUser, listAudit, listUsers, revokeUserSessions, setRole,
-  type AdminUser, type AuditEvent, type Role,
+  disableUser, enableUser, getTelemetry, listAudit, listUsers, revokeUserSessions, setRole,
+  type AdminUser, type AuditEvent, type Role, type Telemetry,
 } from '../components/adminApi';
 
 interface AdminProps {
@@ -25,6 +25,9 @@ const INPUT =
 const BTN = `rounded-lg border border-white/10 px-3 py-1.5 text-xs text-[#c9c4d2] transition hover:bg-white/5 hover:text-[#eee9dc] disabled:opacity-50 ${FOCUS}`;
 const BTN_DANGER = `rounded-lg border border-[#ff5d4a]/30 px-3 py-1.5 text-xs text-[#ff9b8f] transition hover:bg-[#ff5d4a]/10 disabled:opacity-50 ${FOCUS}`;
 
+type Tab = 'users' | 'audit' | 'limits';
+const TAB_LABEL: Record<Tab, string> = { users: 'Users', audit: 'Audit log', limits: 'Limits' };
+
 const RANK: Record<Role, number> = { user: 0, moderator: 1, admin: 2 };
 
 const FILTERS: { label: string; prefix: string }[] = [
@@ -32,6 +35,7 @@ const FILTERS: { label: string; prefix: string }[] = [
   { label: 'Sign-ins', prefix: 'auth.' },
   { label: 'Admin', prefix: 'admin.' },
   { label: 'Profile', prefix: 'profile.' },
+  { label: 'Limits', prefix: 'telemetry.' },
 ];
 
 const ACTION_LABELS: Record<string, string> = {
@@ -53,6 +57,7 @@ const ACTION_LABELS: Record<string, string> = {
   'admin.ip_denied': 'Admin access blocked (network)',
   'admin.cli_promote': 'Promoted to admin (console)',
   'admin.cli_demote': 'Admin removed (console)',
+  'telemetry.limits': 'Server limits were hit',
 };
 
 function RoleBadge({ role }: { role: Role }) {
@@ -73,11 +78,47 @@ function describeDetail(d?: Record<string, unknown>): string {
     .join(' · ');
 }
 
+const LIMIT_LABELS: Record<string, string> = {
+  'ratelimit.ws.connect': 'Connections refused (too many attempts)',
+  'ratelimit.ws.chat': 'Chat sockets closed for flooding',
+  'ratelimit.ws.game': 'Game sockets closed for flooding',
+  'ratelimit.ws.studio': 'Studio sockets closed for flooding',
+  'ratelimit.ws.lobby': 'Lobby sockets closed for flooding',
+  'ratelimit.http.auth': 'Sign-in and sign-up requests refused',
+  'ratelimit.http.api': 'API requests refused',
+  'backpressure.chat': 'Chat readers dropped (too slow)',
+  'backpressure.game': 'Game players dropped (too slow)',
+  'backpressure.studio': 'Studio members dropped (too slow)',
+  'backpressure.lobby': 'Lobby readers dropped (too slow)',
+};
+
+function TelemetryPanel({ data, onRefresh }: { data: Telemetry | null; onRefresh: () => void }) {
+  if (!data) return <p className="text-sm text-[#a49fb0]">Loading…</p>;
+  const rows = Object.entries(data.counts).sort((a, b) => b[1] - a[1]);
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-[#a49fb0]">Since the server started, {when(data.since)}</p>
+        <button type="button" className={BTN} onClick={onRefresh}>Refresh</button>
+      </div>
+      <dl className="divide-y divide-white/10 rounded-3xl border border-white/10 bg-[#0d0b16]/75 backdrop-blur-md">
+        {rows.length === 0 && <p className="px-6 py-6 text-sm text-[#a49fb0]">No limits have been hit.</p>}
+        {rows.map(([name, n]) => (
+          <div key={name} className="flex items-center justify-between gap-4 px-5 py-3 text-sm sm:px-6">
+            <dt className="text-[#c9c4d2]">{LIMIT_LABELS[name] ?? name}</dt>
+            <dd className="tabular-nums text-[#eee9dc]">{n.toLocaleString()}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
 export default function Admin({ token, username, onBack, onAuthExpired }: AdminProps) {
   const reduce = useReducedMotion();
   const [prefs] = usePrefs();
   const [me, setMe] = useState<Profile | null>(null);
-  const [tab, setTab] = useState<'users' | 'audit'>('users');
+  const [tab, setTab] = useState<Tab>('users');
   const [error, setError] = useState('');
 
   // users
@@ -94,6 +135,9 @@ export default function Admin({ token, username, onBack, onAuthExpired }: AdminP
   const [events, setEvents] = useState<AuditEvent[]>([]);
   const [auditNext, setAuditNext] = useState(0);
   const [loadingAudit, setLoadingAudit] = useState(false);
+
+  // limits
+  const [telemetry, setTelemetry] = useState<Telemetry | null>(null);
 
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | undefined>(undefined);
@@ -172,6 +216,20 @@ export default function Admin({ token, username, onBack, onAuthExpired }: AdminP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, filter, me]);
 
+  const loadTelemetry = useCallback(async () => {
+    setError('');
+    try {
+      setTelemetry(await getTelemetry(token));
+    } catch (err) {
+      fail(err);
+    }
+  }, [token, fail]);
+
+  useEffect(() => {
+    if (tab === 'limits' && me && can('audit.read')) void loadTelemetry();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, me]);
+
   const act = async (u: AdminUser, label: string, fn: () => Promise<unknown>) => {
     setBusy(u.username);
     setError('');
@@ -220,7 +278,7 @@ export default function Admin({ token, username, onBack, onAuthExpired }: AdminP
         {me && can('users.read') && (
           <>
             <div role="tablist" className="flex gap-2">
-              {(['users', ...(can('audit.read') ? ['audit'] : [])] as ('users' | 'audit')[]).map((t) => (
+              {(['users', ...(can('audit.read') ? ['audit', 'limits'] : [])] as Tab[]).map((t) => (
                 <button
                   key={t}
                   role="tab"
@@ -230,7 +288,7 @@ export default function Admin({ token, username, onBack, onAuthExpired }: AdminP
                     tab === t ? 'border-[#e9b872]/60 bg-[#e9b872]/10 text-[#e9b872]' : 'border-white/10 text-[#a49fb0] hover:text-[#eee9dc]'
                   }`}
                 >
-                  {t === 'users' ? 'Users' : 'Audit log'}
+                  {TAB_LABEL[t]}
                 </button>
               ))}
             </div>
@@ -362,6 +420,12 @@ export default function Admin({ token, username, onBack, onAuthExpired }: AdminP
                     </button>
                   </div>
                 )}
+              </motion.section>
+            )}
+
+            {tab === 'limits' && (
+              <motion.section {...rise} className="space-y-3">
+                <TelemetryPanel data={telemetry} onRefresh={() => void loadTelemetry()} />
               </motion.section>
             )}
 
