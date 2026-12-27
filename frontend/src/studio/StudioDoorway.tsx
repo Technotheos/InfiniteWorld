@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { UserAvatar } from '../components/Avatar';
 import { useSocialOptional } from '../social/SocialContext';
 import { studioInvites, type Invite } from './studioApi';
-import './studio.css';
+import './doorway.css';
 
 const TAGLINE = 'Build the beat. Bring the voice.';
 const BPM = 90;
