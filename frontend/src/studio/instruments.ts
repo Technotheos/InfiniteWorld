@@ -10,6 +10,7 @@
  *
  * Nothing here touches the live audio context's graph except through the `dest` node it is given, and every voice
  * works on any BaseAudioContext, so the same code renders live playback and (later) an offline WAV export. */
+import { assetUrl } from '../assets';
 
 export type InstrumentStatus = 'idle' | 'loading' | 'ready' | 'failed';
 
@@ -96,7 +97,7 @@ export async function loadInstrument(c: BaseAudioContext | null, id: string): Pr
   if (st === 'failed' && Date.now() - (failedAt.get(id) ?? 0) < RETRY_MS) return;
   state.set(id, 'loading');
   emit();
-  const base = `${import.meta.env.BASE_URL}studio-instruments/${id}/`;
+  const base = assetUrl(`studio-instruments/${id}/`);
   try {
     const res = await fetch(`${base}manifest.json`);
     if (!res.ok) throw new Error('no pack');
