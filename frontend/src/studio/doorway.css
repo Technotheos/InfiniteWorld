@@ -1,0 +1,48 @@
+/* The studio doorway on Home. Kept apart from studio.css, which loads with the studio itself. */
+.spd { position: relative; overflow: hidden; border-radius: 1.5rem; min-height: 15rem; isolation: isolate;
+  background: linear-gradient(160deg, rgba(14,12,24,.92), rgba(8,7,16,.94)); backdrop-filter: blur(10px);
+  border: 1px solid rgba(155,140,255,.28); box-shadow: 0 0 60px rgba(155,140,255,.1), inset 0 1px 0 rgba(255,255,255,.05);
+  transition: border-color .3s, box-shadow .3s; }
+.spd.hot { border-color: rgba(56,225,255,.55); box-shadow: 0 0 70px rgba(56,225,255,.16), inset 0 1px 0 rgba(255,255,255,.07); }
+.spd:focus-within { outline: 2px solid #38e1ff; outline-offset: 3px; }
+.spd-canvas { position: absolute; inset: 0; z-index: 0; }
+.spd-canvas canvas { width: 100%; height: 100%; display: block; }
+.spd-hit { position: absolute; inset: 0; z-index: 1; background: none; border: 0; cursor: pointer; border-radius: inherit; }
+.spd-hit:disabled { cursor: progress; }
+.spd-hit:focus-visible { outline: none; }
+.spd-badge { position: absolute; top: .9rem; right: .9rem; z-index: 2; display: flex; align-items: center; gap: .45rem; pointer-events: none;
+  padding: .3rem .7rem; border-radius: 999px; font: 600 .72rem/1 ui-monospace, monospace; color: #e3f3ff;
+  background: rgba(56,225,255,.12); border: 1px solid rgba(56,225,255,.4); }
+.spd-badge i { width: .5rem; height: .5rem; border-radius: 50%; background: #38e1ff; box-shadow: 0 0 8px #38e1ff; }
+.anim .spd-badge i { animation: spd-live 1.2s ease-in-out infinite; }
+.spd-orbit { position: absolute; left: 50%; top: 46%; width: 0; height: 0; z-index: 2; pointer-events: none; }
+.anim .spd-orbit { animation: spd-spin 34s linear infinite; }
+.spd-moon { position: absolute; left: 0; top: 0; transform: rotate(var(--a)) translateX(clamp(5.2rem, 11vw, 7.6rem)) rotate(calc(-1 * var(--a))); }
+.spd-moon-in { display: block; margin: -14px 0 0 -14px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(56,225,255,.6), 0 0 12px rgba(155,140,255,.6); pointer-events: auto; }
+.anim .spd-moon-in { animation: spd-spin 34s linear infinite reverse; }
+.spd-moon { --keep: 1; }
+.spd-eq { position: absolute; left: 0; right: 0; bottom: 0; height: 3.2rem; display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding: 0 1.2rem;
+  z-index: 0; opacity: 0; transform: translateY(40%); transition: opacity .35s, transform .35s; pointer-events: none; }
+.spd.hot .spd-eq { opacity: .85; transform: none; }
+.spd-eq i { flex: 1; max-width: 10px; border-radius: 2px 2px 0 0; height: calc(var(--h) * 100%); background: linear-gradient(to top, #9b8cff, #38e1ff); }
+.anim.hot .spd-eq i { animation: spd-eq .7s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -53ms); }
+.spd-copy { position: relative; z-index: 2; padding: 1.4rem; padding-top: 9.8rem; pointer-events: none; text-align: center; }
+.spd-kicker { font: .68rem ui-monospace, monospace; letter-spacing: .25em; color: #9b8cff; }
+.spd-copy h3 { margin: .25rem 0 0; font-size: 2rem; font-weight: 300; letter-spacing: .02em;
+  background: linear-gradient(90deg, #38e1ff, #9b8cff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.spd-tag { margin: .4rem 0 0; min-height: 1.4rem; font-size: .9rem; color: #c9c4d2; }
+.spd-iris { position: absolute; left: .9rem; top: .9rem; z-index: 3; display: flex; align-items: center; gap: .5rem; }
+.spd-iris svg { width: 2.4rem; height: 2.4rem; filter: drop-shadow(0 0 6px rgba(155,140,255,.6)); }
+.spd-iris .blade { fill: #1a1630; stroke: #9b8cff; stroke-width: .8; transform-origin: 20px 20px; transform: rotate(calc(var(--i) * 45deg)); transition: transform .9s cubic-bezier(.2,.8,.2,1); }
+.spd-iris.open .blade { transform: rotate(calc(var(--i) * 45deg)) translateY(-9px) rotate(14deg); fill: #2a2150; }
+.spd-iris-t { font: .7rem ui-monospace, monospace; color: #a49fb0; }
+.spd-iris-btn { font: 600 .75rem ui-monospace, monospace; padding: .35rem .7rem; border-radius: 999px; cursor: pointer; color: #1a1208; background: #38e1ff; border: 0; }
+.spd-iris-btn:hover { filter: brightness(1.1); }
+.spd-iris-btn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+.spd *, .spd-badge i { animation: none !important; transition: none !important; }
+.spd.hot .spd-eq { transform: none; }
+}
+@keyframes spd-live { 50% { transform: scale(1.7); opacity: .45; } }
+@keyframes spd-spin { to { transform: rotate(360deg); } }
+@keyframes spd-eq { from { height: 12%; } to { height: 100%; } }
