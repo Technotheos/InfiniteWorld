@@ -1,0 +1,7 @@
+# Secret scanning rules (used by .github/workflows/ci.yml).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Trace Lab evidence: invented keys and passwords that players investigate"
+paths = ['''frontend/src/trace-lab/cases/.*\.ts$''']
