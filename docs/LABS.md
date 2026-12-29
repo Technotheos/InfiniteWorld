@@ -49,7 +49,7 @@ attacker really did.
 - **Desk line.** The **Desk line** button opens a private `trace-lab` room (`backend/maps/trace-lab.json`, voice
   enabled) and reuses the Cursed Relic mic, camera and chat stack, so you can work a case with friends. See
   [ROOMS.md](ROOMS.md).
-- **Preview alone:** run `npm run dev` and open `/preview-trace.html`.
+- **Samples:** “Send to Teardown Bay” on a hex dump carries its bytes to the Teardown Bay, shown in a sandboxed frame.
 
 ## Chain Security Lab
 
