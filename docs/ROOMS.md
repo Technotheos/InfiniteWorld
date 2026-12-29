@@ -37,7 +37,7 @@ A map may allow up to 12 players; the shipped ones use 8 or fewer.
   (`playMode`, `gameCode`). `RoomPicker` lists the maps and takes a room code, and `GameRoom` runs the socket and
   renders `GameView`. Friend and profile "Join" buttons jump straight into a room through the social context.
 - **Settings.** `VITE_API_URL` and, if different, `VITE_WS_URL` (see the [README](../README.md#configuration-reference)).
-- **Preview without a backend.** Run `npm run dev` and open `/preview-rooms.html`. It renders every screen from
+- **Render check without a backend.** `npx vite-node src/game/dev/smoke.tsx` renders every screen from
   fixtures (`src/game/dev/fixtures.ts`).
 
 ## Protocol (v1)
@@ -66,7 +66,7 @@ Deadlines are server unix milliseconds; `state.now` lets the client correct for 
 
 **Voice and video** are WebRTC, peer to peer. The server only relays offers and answers (it never reads the SDP),
 checks that both people joined voice, and caps an SDP at 14 000 bytes. Media never passes through the server. The
-client code is in `src/game/voice/`; `/voice-test.html` is a dev harness for it.
+client code is in `src/game/voice/`.
 
 ## Scoring
 
@@ -151,7 +151,6 @@ relic unearths it. Finders score by speed and everyone else by how close their b
   public JavaScript bundle, so use throwaway credentials, not your coturn shared secret. (The studio instead hands
   out short-lived TURN credentials from the server; see [STUDIO.md](STUDIO.md).)
 - The UI has been type-checked, built and server-rendered screen by screen, but not browser-tested everywhere.
-  Use `/preview-rooms.html` to look at every screen.
 
 ## Tests
 
