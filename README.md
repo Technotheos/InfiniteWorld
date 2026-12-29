@@ -130,6 +130,8 @@ This table is the one place that lists every setting. `.env.example` has the sam
 | `TEST_DATABASE_URL` | unset | Enables the PostgreSQL tests. Without it they skip themselves. |
 | `VITE_API_URL` | `http://localhost:8080` | Frontend build setting: the API base URL. |
 | `VITE_WS_URL` | derived from `VITE_API_URL` | Frontend build setting: the WebSocket base URL. |
+| `VITE_ASSETS_URL` | the app itself | Frontend build setting: where `studio-kits/` and `studio-instruments/` are hosted, if you move them to a CDN. That host must allow cross-origin requests from your site. |
+| `REPLAY_DIR` | unset | Server setting: record game rooms and studio edits here for replay (see below). |
 | `VITE_PUBLIC_URL` | unset | Frontend build setting: your public site address, so the production build carries absolute `og:url` and `og:image` tags. |
 | `VITE_TURN_URL`, `VITE_TURN_USER`, `VITE_TURN_PASS` | unset | Frontend build settings: an optional TURN relay for game-room voice. They end up in the public bundle, so use throwaway credentials. |
 
@@ -177,6 +179,19 @@ The Go code has 121 test functions in 18 files: auth, sessions and refresh rotat
 profiles, social, game rooms, studio, and an SQL guard that fails if any query is built from strings.
 [ROOMS.md](docs/ROOMS.md#tests) and [STUDIO.md](docs/STUDIO.md#tests) list the extra commands for their areas.
 
+## CI, smoke test and debugging
+
+- **CI** (`.github/workflows/ci.yml`): secret scan, migrations up/down/up, `gofmt`, `go vet`, `go test -race`, the
+  end-to-end smoke test, frontend checks, type-check, build and bundle budget.
+- **Smoke test** against a migrated database: build the server, then
+  `DATABASE_URL=... SERVER_BIN=/path/to/server node e2e/smoke.mjs`.
+- **Replay.** Start the server with `REPLAY_DIR=/some/private/folder`. Then `go run . replay <file.jsonl>` plays a
+  game room or a studio's edits again and stops at the first state that differs, and
+  `go run . replay-diff <a> <b>` shows where two logs part ways. This reproduces server state; it does not record
+  what a browser drew. Logs hold usernames and room codes and are never deleted automatically.
+- **Limits.** Admin console, Limits tab: how often rate limits refused something or a slow client was dropped.
+  New counts also go to the audit log every five minutes.
+
 ## Frontend and design
 
 A dark, celestial theme built with React, TypeScript and Tailwind.
@@ -200,8 +215,8 @@ A dark, celestial theme built with React, TypeScript and Tailwind.
 - **Navigation** uses a small History-API router in `src/router/` (no library). Every page has a real address
   (`/r/CODE`, `/u/name`, `/lab/trace/beacon`, ...), so the Back button, bookmarks and shared links work. A production
   host must serve `index.html` for unknown paths. See [SECURITY.md](SECURITY.md#deep-links-room-codes-and-invitations).
-- **Dev preview pages**, served by `npm run dev`: `/preview-home.html`, `/preview-rooms.html` (every game screen
-  with fixtures, no backend needed), `/preview-trace.html` and `/voice-test.html`.
+- **On-demand pages.** The five labs and the studio are downloaded when first opened, so they don't slow the first
+  visit. `npm run check:bundle` fails if the first download outgrows its budget.
 
 ## Mascots
 
