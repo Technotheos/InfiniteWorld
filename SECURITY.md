@@ -282,7 +282,8 @@ re-validated, environment proxies are ignored, and responses are capped at 1 MiB
    tokens and passwords are readable on the network.
 2. Set `ALLOWED_ORIGINS` to your real `https://` origin(s), and build the frontend with `VITE_API_URL` pointing at the API.
 3. Behind a proxy, set `TRUSTED_PROXIES` to its address, and set `ADMIN_ALLOWED_CIDRS` to your own network (or VPN).
-4. Send these headers from the web server that serves the frontend (a `<meta>` tag cannot set `frame-ancestors`):
+4. The build writes `dist/security-headers.conf` (nginx syntax) with the full policy and the headers below; include
+   it in your server block. Or, by hand, send these headers from the web server that serves the frontend (a `<meta>` tag cannot set `frame-ancestors`):
 
    ```caddyfile
    header {
