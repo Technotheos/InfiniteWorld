@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # scan the whole history
+      - name: Scan for secrets
+        run: |
+          curl -sSfLo gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz
+          echo "5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba  gitleaks.tgz" | sha256sum -c
+          tar xzf gitleaks.tgz gitleaks
+          ./gitleaks git --redact --no-banner .
+
+  backend:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env: { POSTGRES_PASSWORD: ci, POSTGRES_DB: ci }
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env:
+      PGPASSWORD: ci
+      PSQL: psql -v ON_ERROR_STOP=1 -q -h 127.0.0.1 -U postgres -d ci
+      DB_URL: postgres://postgres:ci@127.0.0.1:5432/ci?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Migrations go up, all the way down, and up again
+        run: |
+          up()   { for f in $(ls db/migrations/*.up.sql | sort);    do $PSQL -f "$f"; done; }
+          down() { for f in $(ls db/migrations/*.down.sql | sort -r); do $PSQL -f "$f"; done; }
+          for f in db/migrations/*.up.sql; do test -f "${f%.up.sql}.down.sql" || { echo "no down migration for $f"; exit 1; }; done
+          up
+          down
+          left=$($PSQL -tAc "select count(*) from information_schema.tables where table_schema = 'public'")
+          test "$left" = 0 || { echo "$left tables are left after migrating down"; exit 1; }
+          up
+
+      - name: Format and vet
+        working-directory: backend
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+          go vet ./...
+
+      - name: Tests with the race detector
+        working-directory: backend
+        run: TEST_DATABASE_URL="$DB_URL" go test -race -count=1 -timeout 20m ./...
+
+      - name: End-to-end smoke test
+        run: |
+          (cd backend && go build -o "$RUNNER_TEMP/server" .)
+          DATABASE_URL="$DB_URL" SERVER_BIN="$RUNNER_TEMP/server" node e2e/smoke.mjs
+
+  frontend:
+    runs-on: ubuntu-24.04
+    defaults:
+      run: { working-directory: frontend }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: npx tsc --noEmit -p .
+      - run: npm run build
+      - run: npm run check:bundle
+      - run: node scripts/security-check.mjs
