@@ -103,12 +103,12 @@ func (g *failGuard) fail(key string) {
 
 // guessBlocked reports whether this address or this account has been guessing too much.
 func guessBlocked(r *http.Request, user string) bool {
-	return codeGuard.blocked("ip:"+clientIP(r)) || (user != "" && codeGuard.blocked("u:"+user))
+	return codeGuard.blocked("ip:"+limitKey(clientIP(r))) || (user != "" && codeGuard.blocked("u:"+user))
 }
 
 // guessFailed records one wrong guess against the address and the account.
 func guessFailed(r *http.Request, user string) {
-	codeGuard.fail("ip:" + clientIP(r))
+	codeGuard.fail("ip:" + limitKey(clientIP(r)))
 	if user != "" {
 		codeGuard.fail("u:" + user)
 	}
