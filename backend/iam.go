@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"time"
 )
 
 // ---------------------------------------------------------------------------
@@ -110,6 +111,8 @@ func AuthFrom(r *http.Request) AuthInfo {
 	return a
 }
 
+var adminDeniedAudit = newRateLimiter(10, time.Minute)
+
 // adminRoute is the single entry point for every /api/admin/* handler:
 //  1. the caller's IP must be on ADMIN_ALLOWED_CIDRS (otherwise a plain 404,
 //     so the routes are not even discoverable from elsewhere);
@@ -134,8 +137,11 @@ func adminRoute(method string, perm Permission, h http.HandlerFunc) http.Handler
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !adminIPAllowed(r) {
 			setSecurityHeaders(w)
-			audit(r, AuditEvent{Action: "admin.ip_denied", Success: false,
-				Detail: map[string]any{"path": r.URL.Path}})
+			// Anonymous callers reach this, and the audit table is append-only.
+			if adminDeniedAudit.allow(clientIP(r)) {
+				audit(r, AuditEvent{Action: "admin.ip_denied", Success: false,
+					Detail: map[string]any{"path": clip(r.URL.Path, 200)}})
+			}
 			writeError(w, http.StatusNotFound, "Not found")
 			return
 		}
