@@ -123,6 +123,7 @@ This table is the one place that lists every setting. `.env.example` has the sam
 | `STUDIO_RETENTION_HOURS` | `24` | How long uploads are kept (1 to 720). Items of a closed room go after 1 hour unless published. |
 | `STUDIO_REQUIRE_AV` | `0` | `1` refuses uploads whenever no `clamdscan` is available. |
 | `STUDIO_AV` | on | `off` skips the antivirus scanner (development only). |
+| `STUDIO_SANDBOX` | `on` | Uploads require a working `bubblewrap`. `off` runs ffmpeg with access to the server's files (development only). |
 | `STUDIO_NETNS` | `on` | `off` skips the network-less `unshare -rn` sandbox for ffmpeg (only if your host forbids it). |
 | `STUDIO_FFMPEG_MEM_KB` | `3145728` | Memory limit for the ffmpeg sandbox, in KB (minimum 262144). |
 | `STUDIO_STUN_URLS` | none | STUN servers handed to browsers for voice. |
@@ -261,7 +262,7 @@ unless you set `ALLOW_MEMORY_STORE=1`. On boot it retries the connection for abo
 - **Backend:** Go (`net/http`, `gorilla/websocket`, `pgx/v5`, `golang-jwt/v5`, bcrypt).
 - **Frontend:** React 18, TypeScript, Vite 5, Tailwind CSS 3, Framer Motion, three.js, lucide-react.
 - **Database:** PostgreSQL 15 through Docker Compose, bound to `127.0.0.1` only, with migrations by `migrate/migrate`.
-- **Studio tooling:** `ffmpeg` and `ffprobe` (required for uploads), optional ClamAV, optional coturn for voice relay.
+- **Studio tooling:** `ffmpeg`, `ffprobe` and `bubblewrap` (required for uploads), optional ClamAV, optional coturn for voice relay.
 - **Not in the repo yet:** a FastAPI service, Redis and a `Dockerfile`. The API and the frontend run on the host.
   Redis would be needed before running more than one server instance.
 
