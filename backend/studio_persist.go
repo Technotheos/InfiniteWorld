@@ -287,16 +287,44 @@ func (h *studioHub) expireSaved(now time.Time) {
 	}
 }
 
-// renameUser keeps saved sessions with their creator, so a freed username cannot inherit them.
+// moveKey renames a map entry, if there is one.
+func moveKey[V any](m map[string]V, oldName, newName string) bool {
+	v, ok := m[oldName]
+	if ok {
+		delete(m, oldName)
+		m[newName] = v
+	}
+	return ok
+}
+
+// renameUser moves everything held under a name (ownership, host seat, invites,
+// bans, recordings), so whoever registers the freed name inherits nothing and a
+// ban cannot be escaped by renaming.
 func (h *studioHub) renameUser(oldName, newName string) {
+	studioStore.renameUser(oldName, newName)
+
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for _, r := range h.rooms {
 		r.mu.Lock()
 		if r.owner == oldName {
 			r.owner = newName
-			r.saveLocked()
 		}
+		if r.host == oldName {
+			r.host = newName
+		}
+		moveKey(r.invited, oldName, newName)
+		moveKey(r.banned, oldName, newName)
+		if m := r.members[oldName]; m != nil { // the old socket must rejoin under the new name
+			if m.client != nil {
+				go m.client.close()
+			}
+			r.forgetLocked(oldName)
+			if !r.closed {
+				r.syncLocked()
+			}
+		}
+		r.saveLocked()
 		r.mu.Unlock()
 	}
 	for _, code := range h.savedCodes() {
@@ -304,13 +332,55 @@ func (h *studioHub) renameUser(oldName, newName string) {
 			continue
 		}
 		s, _, ok := h.readSnapshot(code)
-		if !ok || s.Owner != oldName {
+		if !ok {
 			continue
 		}
-		s.Owner = newName
-		if b, err := json.Marshal(s); err == nil {
-			_ = writeFileAtomic(h.roomFile(code), b)
+		changed := false
+		if s.Owner == oldName {
+			s.Owner, changed = newName, true
 		}
+		if s.Host == oldName {
+			s.Host, changed = newName, true
+		}
+		if moveKey(s.Invited, oldName, newName) {
+			changed = true
+		}
+		if moveKey(s.Banned, oldName, newName) {
+			changed = true
+		}
+		if !changed {
+			continue
+		}
+		p := h.roomFile(code)
+		st, statErr := os.Stat(p)
+		if b, err := json.Marshal(s); err == nil && writeFileAtomic(p, b) == nil && statErr == nil {
+			_ = os.Chtimes(p, st.ModTime(), st.ModTime()) // renaming must not reset the expiry clock
+		}
+	}
+}
+
+func (s *studioFiles) renameUser(oldName, newName string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, it := range s.items {
+		if it.Owner == oldName {
+			it.Owner = newName
+		}
+		for i, c := range it.Contributors {
+			if c == oldName {
+				it.Contributors[i] = newName
+			}
+		}
+		moveKey(it.Consent, oldName, newName)
+		moveKey(it.Reporters, oldName, newName)
+	}
+	if n, ok := s.bytes[oldName]; ok {
+		s.bytes[newName] += n
+		delete(s.bytes, oldName)
+	}
+	if n, ok := s.count[oldName]; ok {
+		s.count[newName] += n
+		delete(s.count, oldName)
 	}
 }
 
