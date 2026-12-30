@@ -122,7 +122,9 @@ func sniffAudio(head []byte) (audioKind, bool) {
 
 type studioTools struct {
 	ffmpeg, ffprobe, clam string
-	netns                 bool // unshare -rn works: the child has no network at all
+	netns                 bool   // unshare -rn works: the child has no network at all
+	bwrap                 string // bubblewrap: the decoder sees only its own input and output
+	unsandboxed           bool   // STUDIO_SANDBOX=off, an explicit opt-out
 	requireAV             bool
 	memKB                 int
 }
@@ -148,13 +150,33 @@ func initStudioTools() {
 			}
 		}
 	}
+	t.unsandboxed = os.Getenv("STUDIO_SANDBOX") == "off"
+	if !t.unsandboxed && t.ffmpeg != "" && t.ffprobe != "" {
+		if p, err := exec.LookPath("bwrap"); err == nil {
+			t.bwrap = p
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			for _, prog := range []string{t.ffmpeg, t.ffprobe} {
+				if out, err := t.sandboxed(ctx, "/", nil, nil, prog, "-version").CombinedOutput(); err != nil {
+					log.Printf("[STUDIO] sandbox check failed for %s: %v: %s", prog, err, clip(string(out), 300))
+					t.bwrap = ""
+					break
+				}
+			}
+		}
+	}
 	studioBin = t
 	switch {
 	case t.ffmpeg == "" || t.ffprobe == "":
 		log.Printf("[STUDIO] ffmpeg/ffprobe not found: uploads are disabled")
+	case t.bwrap == "" && !t.unsandboxed:
+		log.Printf("[STUDIO] uploads are DISABLED: no working bubblewrap sandbox. Install bubblewrap (bwrap); see SECURITY.md. STUDIO_SANDBOX=off runs decoders unsandboxed (development only).")
 	default:
-		log.Printf("[STUDIO] audio sandbox: netns=%v clamav=%v", t.netns, t.clam != "")
-		if !t.netns {
+		if t.unsandboxed {
+			log.Printf("[STUDIO] WARNING: STUDIO_SANDBOX=off: a decoder exploit could read everything this server can")
+		}
+		log.Printf("[STUDIO] audio sandbox: filesystem=%v netns=%v clamav=%v", t.bwrap != "", t.netns || t.bwrap != "", t.clam != "")
+		if !t.netns && t.bwrap == "" {
 			log.Printf("[STUDIO] WARNING: could not create a network-less namespace (unshare -rn); ffmpeg still runs with -protocol_whitelist file and no environment. Run the server in a container with no egress for full isolation.")
 		}
 		if t.clam == "" {
@@ -171,22 +193,43 @@ func (t studioTools) ready() bool {
 	if t.ffmpeg == "" || t.ffprobe == "" {
 		return false
 	}
+	if t.bwrap == "" && !t.unsandboxed {
+		return false // fail closed
+	}
 	if t.requireAV && t.clam == "" {
 		return false
 	}
 	return true
 }
 
-// sandboxed builds a command that runs with no environment, a CPU-time limit,
-// an address-space limit, a file-size limit and (when available) no network.
-// The context deadline is the wall-clock limit.
-func (t studioTools) sandboxed(ctx context.Context, dir, prog string, args ...string) *exec.Cmd {
+// sandboxed builds a command that runs with no environment and with CPU,
+// address-space and file-size limits. Under bubblewrap it also has no network,
+// no view of other processes, and no files except the system libraries, `ro`
+// (read-only) and `rw` (writable). The context deadline is the wall-clock limit.
+func (t studioTools) sandboxed(ctx context.Context, dir string, ro, rw []string, prog string, args ...string) *exec.Cmd {
 	// One ulimit per call: dash (the usual /bin/sh) accepts a single resource each time.
 	const script = `ulimit -t 50 2>/dev/null; ulimit -v "$0" 2>/dev/null; ulimit -f 90000 2>/dev/null; ulimit -n 64 2>/dev/null; exec "$@"`
 	inner := append([]string{"sh", "-c", script, strconv.Itoa(t.memKB), prog}, args...)
 	// sh -c 'script' ARG0 ARG1...: $0 is the memory limit, "$@" starts at ARG1.
 	var cmd *exec.Cmd
-	if t.netns {
+	if t.bwrap != "" {
+		box := []string{"--die-with-parent", "--new-session", "--unshare-all"}
+		for _, p := range []string{"/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc/alternatives", "/etc/ld.so.cache"} {
+			box = append(box, "--ro-bind-try", p, p)
+		}
+		box = append(box, "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--chdir", "/")
+		for _, p := range ro {
+			box = append(box, "--ro-bind", p, p)
+		}
+		for _, p := range rw {
+			// A file must exist before it can be bound. If this fails, bwrap fails.
+			if f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+				f.Close()
+			}
+			box = append(box, "--bind", p, p)
+		}
+		cmd = exec.CommandContext(ctx, t.bwrap, append(append(box, "--"), inner...)...)
+	} else if t.netns {
 		cmd = exec.CommandContext(ctx, "unshare", append([]string{"-rn"}, inner...)...)
 	} else {
 		cmd = exec.CommandContext(ctx, inner[0], inner[1:]...)
@@ -253,7 +296,7 @@ func demuxerFor(k audioKind) string {
 func (t studioTools) probe(ctx context.Context, dir, path string, kind audioKind, maxSecs int) error {
 	ctx, cancel := context.WithTimeout(ctx, studioProbeTimeout)
 	defer cancel()
-	cmd := t.sandboxed(ctx, dir, t.ffprobe,
+	cmd := t.sandboxed(ctx, dir, []string{path}, nil, t.ffprobe,
 		"-v", "error", "-protocol_whitelist", "file", "-f", demuxerFor(kind),
 		"-probesize", "5000000", "-analyzeduration", "5000000",
 		"-show_entries", "format=format_name,duration:stream=codec_type,codec_name,sample_rate,channels",
@@ -314,7 +357,7 @@ func (t studioTools) probe(ctx context.Context, dir, path string, kind audioKind
 func (t studioTools) cover(ctx context.Context, dir, in, out, decoder string) error {
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	cmd := t.sandboxed(ctx, dir, t.ffmpeg,
+	cmd := t.sandboxed(ctx, dir, []string{in}, []string{out}, t.ffmpeg,
 		"-nostdin", "-hide_banner", "-loglevel", "error", "-nostats",
 		"-protocol_whitelist", "file", "-threads", "1",
 		"-f", "image2", "-c:v", decoder, "-i", in,
@@ -335,7 +378,7 @@ func (t studioTools) cover(ctx context.Context, dir, in, out, decoder string) er
 func (t studioTools) transcode(ctx context.Context, dir, in, out string, kind audioKind, maxSecs int) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, studioTranscodeTimeout)
 	defer cancel()
-	cmd := t.sandboxed(ctx, dir, t.ffmpeg,
+	cmd := t.sandboxed(ctx, dir, []string{in}, []string{out}, t.ffmpeg,
 		"-nostdin", "-hide_banner", "-loglevel", "error", "-nostats",
 		"-protocol_whitelist", "file", "-threads", "1",
 		"-f", demuxerFor(kind), "-probesize", "5000000", "-analyzeduration", "5000000", "-i", in,
@@ -358,7 +401,7 @@ func (t studioTools) transcode(ctx context.Context, dir, in, out string, kind au
 	// Measure the result (the input may not have declared a duration).
 	pctx, pcancel := context.WithTimeout(ctx, studioProbeTimeout)
 	defer pcancel()
-	pc := t.sandboxed(pctx, dir, t.ffprobe, "-v", "error", "-protocol_whitelist", "file",
+	pc := t.sandboxed(pctx, dir, []string{out}, nil, t.ffprobe, "-v", "error", "-protocol_whitelist", "file",
 		"-show_entries", "format=duration", "-of", "json", out)
 	var pb bytes.Buffer
 	pc.Stdout = &capBuf{buf: &pb, max: 1 << 12}
