@@ -60,16 +60,19 @@ var (
 )
 
 func loginLocked(username, ip string) bool {
-	return lockout.isLocked(username+"|"+ip) || lockoutUser.isLocked(username)
+	return lockout.isLocked(username+"|"+limitKey(ip)) || lockoutUser.isLocked(username)
 }
 
 func loginFailed(username, ip string) {
-	lockout.fail(username + "|" + ip)
+	if !usernameRe.MatchString(username) {
+		return // no such account can exist; do not store attacker-sized keys
+	}
+	lockout.fail(username + "|" + limitKey(ip))
 	lockoutUser.fail(username)
 }
 
 func loginSucceeded(username, ip string) {
-	lockout.reset(username + "|" + ip)
+	lockout.reset(username + "|" + limitKey(ip))
 	lockoutUser.reset(username)
 }
 
@@ -348,6 +351,7 @@ func newRateLimiter(limit int, window time.Duration) *rateLimiter {
 }
 
 func (rl *rateLimiter) allow(key string) bool {
+	key = limitKey(key)
 	rl.mu.Lock()
 	defer rl.mu.Unlock()
 
@@ -384,7 +388,10 @@ func (rl *rateLimiter) allow(key string) bool {
 type loginState struct {
 	failures    int
 	lockedUntil time.Time
+	lastFail    time.Time
 }
+
+const maxTrackedLogins = 50000
 
 type loginTracker struct {
 	mu  sync.Mutex
@@ -409,13 +416,8 @@ func (t *loginTracker) fail(username string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	if len(t.m) > 10000 {
-		now := time.Now()
-		for k, s := range t.m {
-			if now.After(s.lockedUntil) && s.failures == 0 {
-				delete(t.m, k)
-			}
-		}
+	if len(t.m) >= maxTrackedLogins {
+		t.pruneLocked()
 	}
 	s, ok := t.m[username]
 	if !ok {
@@ -427,8 +429,28 @@ func (t *loginTracker) fail(username string) {
 		s.failures, s.lockedUntil = 0, time.Time{}
 	}
 	s.failures++
+	s.lastFail = time.Now()
 	if s.failures >= t.max {
 		s.lockedUntil = time.Now().Add(lockoutDuration)
+	}
+}
+
+// pruneLocked drops idle entries, then, if the table is still full, any that are
+// not currently locked.
+func (t *loginTracker) pruneLocked() {
+	now := time.Now()
+	for k, s := range t.m {
+		if now.After(s.lockedUntil) && now.Sub(s.lastFail) > lockoutDuration {
+			delete(t.m, k)
+		}
+	}
+	for k, s := range t.m {
+		if len(t.m) < maxTrackedLogins*9/10 {
+			break
+		}
+		if now.After(s.lockedUntil) {
+			delete(t.m, k)
+		}
 	}
 }
 
