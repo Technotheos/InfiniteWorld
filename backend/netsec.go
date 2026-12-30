@@ -201,7 +201,39 @@ func clientIP(r *http.Request) string {
 	return host
 }
 
+// forwardedByUnknownProxy reports a request that carries proxy headers but did
+// not arrive from a TRUSTED_PROXIES address. Its TCP address is the proxy's, not
+// the visitor's, so it says nothing about who may reach the admin API.
+func forwardedByUnknownProxy(r *http.Request) bool {
+	if r.Header.Get("X-Forwarded-For") == "" && r.Header.Get("X-Real-Ip") == "" && r.Header.Get("Forwarded") == "" {
+		return false
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	peer, err := netip.ParseAddr(host)
+	return err != nil || !inPrefixes(peer, trustedProxies)
+}
+
+// limitKey is the address rate limits count against. An IPv6 subscriber
+// normally holds a whole /64, so it is counted as one caller.
+func limitKey(key string) string {
+	ip, err := netip.ParseAddr(key)
+	if err != nil || !ip.Is6() || ip.Is4In6() {
+		return key
+	}
+	p, err := ip.WithZone("").Prefix(64)
+	if err != nil {
+		return key
+	}
+	return p.String()
+}
+
 func adminIPAllowed(r *http.Request) bool {
+	if forwardedByUnknownProxy(r) {
+		return false
+	}
 	ip, err := netip.ParseAddr(clientIP(r))
 	return err == nil && inPrefixes(ip, adminAllowed)
 }
