@@ -117,4 +117,17 @@ func dmMayJoin(username, roomID string) bool {
 	return err == nil && ok
 }
 
+// Live DM rooms are keyed by name, so they must not survive a rename.
+func init() {
+	onRename = append(onRename, func(oldName, _ string) {
+		dmRooms.Lock()
+		defer dmRooms.Unlock()
+		for id, room := range dmRooms.m {
+			if room.a == oldName || room.b == oldName {
+				delete(dmRooms.m, id)
+			}
+		}
+	})
+}
+
 func isDMRoom(id string) bool { return strings.HasPrefix(id, dmPrefix) }
