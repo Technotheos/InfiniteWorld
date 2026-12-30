@@ -346,7 +346,22 @@ since):
   expiry (chat across two), which proves the in-band renewal.
 - Migration `000003` was applied, rolled back and re-applied cleanly.
 
+## Media sandbox
+
+ffmpeg and ffprobe run under bubblewrap: no network, no other processes, no files except the system libraries and the
+one input and output of the job. If bubblewrap is missing or cannot start, uploads are refused. Install it with
+`apt install bubblewrap`. Hosts that block unprivileged user namespaces (Ubuntu 24.04 AppArmor, many Docker setups)
+need that allowed for `bwrap`. `STUDIO_SANDBOX=off` is an explicit, unsafe opt-out for development.
+
+## Reverse proxies
+
+Set `TRUSTED_PROXIES`. The admin API refuses requests carrying proxy headers from any other address, but it cannot
+detect a proxy that adds no headers. Make your proxy set `X-Forwarded-For`, or block `/api/admin/` at the proxy.
+
 ## Not covered (be aware)
+
+- **Account lockout can be abused.** 30 failed logins from several addresses lock a username for 15 minutes.
+- **Open sockets after a rename** keep the old name until their token ends (at most 15 minutes).
 
 - **Single server only.** Rate limits, lockouts and the auth caches live in memory. They reset on restart and would not
   be shared across several instances. Use Redis if you scale out.
