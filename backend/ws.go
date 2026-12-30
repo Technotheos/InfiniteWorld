@@ -24,7 +24,6 @@ const (
 	maxRooms            = 1000
 	maxClientsPerRoom   = 100
 	maxConnsPerUser     = 5
-	maxActionLen        = 32
 	msgRatePerSec       = 5.0
 	msgBurst            = 10.0
 )
@@ -32,6 +31,8 @@ const (
 var (
 	roomIDRe  = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 	wsLimiter = newRateLimiter(60, time.Minute).named("ws.connect") // connection attempts per IP
+
+	actionNameRe = regexp.MustCompile(`^[a-z0-9_-]{0,32}$`) // relayed to other users
 
 	errTooManyConns = errors.New("too many connections for this user")
 	errTooManyRooms = errors.New("server room limit reached")
@@ -151,7 +152,7 @@ func (c *Client) readPump(m *Manager) {
 		if err := json.Unmarshal(raw, &msg); err != nil {
 			continue
 		}
-		if len(msg.Action) > maxActionLen {
+		if !actionNameRe.MatchString(msg.Action) {
 			continue
 		}
 
