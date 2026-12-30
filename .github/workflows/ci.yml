@@ -42,7 +42,9 @@ jobs:
           cache-dependency-path: backend/go.sum
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg bubblewrap
+      # Ubuntu 24.04 blocks the unprivileged user namespaces bubblewrap needs.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - name: Migrations go up, all the way down, and up again
         run: |
