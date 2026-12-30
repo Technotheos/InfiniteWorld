@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Severity | High |
-| Status | Open |
+| Status | Mitigated 2026-12-30: ffmpeg runs under bubblewrap and uploads fail closed. A separate worker user and pinned ffmpeg are still open |
 | Date | 2026-12-24 |
 | Method | Static source review only. Nothing was executed, uploaded, or exploited. No specific decoder flaw was confirmed; this is a reachability and blast-radius analysis, not a working exploit |
 | Affected | `backend/studio_audio.go`, `backend/library.go` |
