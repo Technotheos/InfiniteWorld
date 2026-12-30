@@ -51,7 +51,22 @@ func NewGameHub() (*GameHub, error) {
 	return &GameHub{rooms: make(map[string]*GameRoom), maps: maps, order: sortedMapIDs(maps)}, nil
 }
 
+// renameUser moves private-room access to the new name.
+func (h *GameHub) renameUser(oldName, newName string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, r := range h.rooms {
+		r.access.mu.Lock()
+		if r.access.creator == oldName {
+			r.access.creator = newName
+		}
+		moveKey(r.access.allowed, oldName, newName)
+		r.access.mu.Unlock()
+	}
+}
+
 func (h *GameHub) Register(mux *http.ServeMux) {
+	onRename = append(onRename, h.renameUser)
 	mux.HandleFunc("/api/maps", withSecurity(http.MethodGet, h.handleMaps))
 	mux.HandleFunc("/api/rooms", AuthMiddleware(h.handleCreate))
 	mux.HandleFunc("/api/rooms/quick", AuthMiddleware(h.handleQuick))
