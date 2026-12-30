@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -179,7 +180,41 @@ func chatHistoryHandler(w http.ResponseWriter, r *http.Request) {
 		before = n
 	}
 
+	// A DM id comes from the two names, and a freed name can be registered by
+	// someone else. So only show messages written while BOTH people already held
+	// their current names.
+	var since time.Time
+	if isDMRoom(room) {
+		for _, name := range []string{me, q.Get("with")} {
+			name, _ = cleanName(name)
+			p, err := userStore().Profile(r.Context(), name)
+			if errors.Is(err, ErrUserNotFound) {
+				writeJSON(w, http.StatusOK, map[string]any{"messages": []ChatMessage{}, "has_more": false})
+				return
+			}
+			if err != nil {
+				log.Printf("chat history: %v", err)
+				writeError(w, http.StatusServiceUnavailable, "Service temporarily unavailable")
+				return
+			}
+			for _, t := range []time.Time{p.CreatedAt, p.UsernameChangedAt} {
+				if t.After(since) {
+					since = t
+				}
+			}
+		}
+	}
+
 	msgs, err := chatStore().ChatHistory(r.Context(), room, before, limit)
+	if err == nil {
+		kept := msgs[:0]
+		for _, m := range msgs {
+			if !m.At.Before(since) {
+				kept = append(kept, m)
+			}
+		}
+		msgs = kept
+	}
 	if err != nil {
 		log.Printf("chat history: %v", err)
 		writeError(w, http.StatusServiceUnavailable, "Service temporarily unavailable")
