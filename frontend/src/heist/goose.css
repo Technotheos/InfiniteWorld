@@ -1,0 +1,20 @@
+.gj { --navy:#0d1635; --gold:#e8bd5a; --ink:#f4ecd8; min-height:100vh; padding:20px max(16px, calc(50% - 320px)); background:var(--navy); color:var(--ink); transition:background .6s }
+.gj-inside { background:radial-gradient(ellipse at 50% -10%, #b9793a 0, #5a2f35 35%, var(--navy) 80%) }
+.gj-voice { background:repeating-linear-gradient(0deg, transparent 0 31px, #5fd3ff22 31px 32px), repeating-linear-gradient(90deg, transparent 0 31px, #5fd3ff22 31px 32px), var(--navy) }
+.gj header { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap }
+.gj h1 { font:700 2rem Georgia, serif; color:var(--gold) } .gj h2 { font:700 1.5rem Georgia, serif; color:var(--gold) }
+.gj section { display:flex; flex-direction:column; gap:10px; margin:20px 0 }
+.gj button, .gj input, .gj select { border:1px solid #e8bd5a88; border-radius:6px; padding:10px 14px; background:#0d1635cc; color:var(--ink) }
+.gj button:disabled { opacity:.4 } .gj button:not(:disabled):hover, .gj .gj-on { border-color:var(--gold); background:#2a3563 }
+.gj .gj-gold { background:var(--gold); color:var(--navy); font-weight:700 }
+.gj-row { display:flex; gap:8px; flex-wrap:wrap } .gj-row input { flex:1; min-width:0 }
+.gj-options { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:10px }
+.gj-code { font-size:2rem; letter-spacing:.2em; color:var(--gold); user-select:all }
+.gj-error, .gj-flash.bad { color:#ffb4a8 }
+.gj-flash { border-left:3px solid currentColor; padding:8px 12px; animation:gj-in .7s }
+.gj aside { display:flex; justify-content:flex-end; height:110px; pointer-events:none }
+.gj-poster { align-items:center; text-align:center; background:#f1dfae; color:#2b1d0e; border:8px double #7a5320; padding:24px }
+.gj .gj-poster h2 { color:#2b1d0e; font-size:3rem }
+.gj-stamp { display:inline-block; margin:4px; padding:4px 10px; border:3px solid #a3281c; color:#a3281c; transform:rotate(-8deg); animation:gj-in .5s }
+@keyframes gj-in { from { opacity:0; scale:1.15 } }
+@media (prefers-reduced-motion: reduce) { .gj * { animation:none !important } }
