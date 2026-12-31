@@ -13,7 +13,7 @@ Starship Studio is a separate system and is documented in [STUDIO.md](STUDIO.md)
 |---|---|---|---|
 | `arena` Quick Arena | versus | 1 to 8 | Reflex (reaction), Math Sprint, Type Storm |
 | `cipher-lab` Cipher Lab | versus | 1 to 8 | Caesar, Base64, Hex, Binary. Each one teaches what the encoding really is |
-| `spark` Social Spark | co-op | 2 to 6 | Three conversation missions. The team wins only if everyone agrees each one is done |
+| The Goose Job | co-op | 2 | Saved two-player heist, outside the room hub: `backend/heist.go`, `backend/heist/scenes.json`, `frontend/src/heist/` |
 | `brain-bazaar` Brain Bazaar | versus | 1 to 8 | Estimate It, Fact or Fib, Chain Reaction. Bet coins on your own answers |
 | `midnight-mystery` Midnight Mystery | versus | 4 to 6 | Two generated 3D crime cases (museum, lab) with secret roles: culprit, detective, witness, trickster |
 | `cursed-relic` The Cursed Relic | versus | 2 to 6 | Two rounds of a 3D relic hunt, with voice and video |
