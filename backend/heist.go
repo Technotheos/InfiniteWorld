@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-//go:embed heist/scenes.json
+// go:embed heist/scenes.json
 var heistJSON []byte
 
 type heistStep struct {
