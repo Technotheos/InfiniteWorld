@@ -52,6 +52,9 @@ func main() {
 		log.Fatalf("game hub: %v", err)
 	}
 	mux := http.NewServeMux()
+	if err := registerHeist(mux); err != nil {
+		log.Fatalf("goose job: %v", err)
+	}
 	mux.HandleFunc("/api/signup", RegisterHandler)
 	mux.HandleFunc("/api/login", LoginHandler)
 	mux.HandleFunc("/api/auth/refresh", RefreshHandler)
