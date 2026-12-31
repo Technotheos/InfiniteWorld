@@ -136,8 +136,8 @@ export const PORTALS: Portal[] = [
     accent: '#5eead4', accent2: '#38bdf8', Emblem: CipherEmblem,
   },
   {
-    id: 'spark', code: 'SECTOR 03', name: 'Social Spark', mode: 'Co-op', players: '2–6', slots: 6,
-    desc: 'Three conversation missions. The team wins only if everyone agrees each is done.',
+    id: 'goose-job', code: 'SECTOR 03', name: 'The Goose Job', mode: 'Co-op heist', players: '2', slots: 2,
+    desc: 'A two-player heist. One sneaks in, one guides from the van. Steal back the golden goose.',
     accent: '#e9b872', accent2: '#fb7185', Emblem: SparkEmblem,
   },
   {
