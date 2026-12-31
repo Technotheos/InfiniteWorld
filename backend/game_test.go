@@ -157,7 +157,7 @@ func TestLoadMaps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, id := range []string{"arena", "cipher-lab", "spark"} {
+	for _, id := range []string{"arena", "cipher-lab", "trace-lab"} {
 		d := maps[id]
 		if d == nil {
 			t.Fatalf("missing map %s", id)
@@ -166,8 +166,8 @@ func TestLoadMaps(t *testing.T) {
 			t.Fatalf("%s: bad mission info", id)
 		}
 	}
-	if maps["spark"].Mode != "coop" {
-		t.Fatal("spark should be coop")
+	if maps["trace-lab"].Mode != "coop" {
+		t.Fatal("trace-lab should be coop")
 	}
 }
 
