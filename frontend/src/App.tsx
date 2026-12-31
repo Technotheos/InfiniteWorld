@@ -1,4 +1,4 @@
-import React, { lazy, useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Login } from './components/Login';
 import { GameRoom, createRoom, quickPlay } from './game';
 import { Signup } from './components/Signup';
@@ -28,6 +28,7 @@ import { RouterProvider, useRouter, paths, isPublicRoute, rememberIntent, takeIn
 // The labs and the studio are large, so each one is downloaded the first time it is opened.
 const ChainSecurityLab = lazy(() => import('./game/chain-lab/ChainSecurityLab'));
 const AILab = lazy(() => import('./ai-lab/AILab').then((m) => ({ default: m.AILab })));
+const GooseJob = lazy(() => import('./heist/GooseJob'));
 const TraceLab = lazy(() => import('./trace-lab/TraceLab'));
 const TeardownBay = lazy(() => import('./teardown-lab/TeardownBay'));
 const StudioLab = lazy(() => import('./studio/StudioLab').then((m) => ({ default: m.StudioLab })));
@@ -236,7 +237,7 @@ function AppInner() {
           onOpenTrace={() => navigate(paths.labTrace())}
           onOpenTeardown={() => navigate(paths.labTeardown())}
           onOpenStudio={(code) => navigate(paths.studio(code))}
-          onPlayMap={(mapId, isPrivate) => (isPrivate ? createRoom(token, mapId, true) : quickPlay(token, mapId))}
+          onPlayMap={(mapId, isPrivate) => mapId === 'goose-job' ? Promise.resolve('GOOSE') : (isPrivate ? createRoom(token, mapId, true) : quickPlay(token, mapId))}
           onJoinCode={(code) => navigate(paths.game(code))}
           onLogout={handleLogout}
           onOpenProfile={() => navigate(paths.profile(username))}
@@ -246,6 +247,14 @@ function AppInner() {
       );
 
     case 'game':
+      // 'GOOSE' is never a real room code (codes have no letter O)
+      if (route.code === 'GOOSE') {
+        return (
+          <Suspense fallback={null}>
+            <GooseJob token={token} onLeave={() => navigate(paths.home(), { replace: true })} />
+          </Suspense>
+        );
+      }
       // key: going from one room to another is a new room, with its own socket
       return (
         <GameRoom
