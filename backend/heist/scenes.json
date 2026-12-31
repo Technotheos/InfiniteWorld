@@ -1,0 +1,20 @@
+{
+ "covers": ["We met judging a pie contest", "We are cousins who sell antique clocks", "We run a school for polite parrots"],
+ "disguises": ["Waiter with a huge moustache", "Visiting duchess", "Sleepy art critic", "Tuba player"],
+ "secrets": {"inside": "You are terrified of birds. Nobody said you have to admit it.", "voice": "You have a history with the collector. He still has your lucky scarf."},
+ "chapters": [
+  [
+   {"id":"van","title":"The Van","actor":"inside","secret":true,"options":["Blue pass","Red pass","Green pass","Gold pass"],"inside":"Four stolen passes. Only one gets past tonight's scanner.","voice":"Your camera shows tonight's scanner list: {a}.","ask":"What did you want to be when you were eight?"},
+   {"id":"door","title":"The Door","actor":"inside","cover":true,"inside":"The guard squints. \"How do you two know each other?\"","voice":"The mic crackles. The guard is testing your cover story.","ask":"What small thing always makes you laugh?"},
+   {"id":"vault","title":"The Vault","actor":"voice","secret":true,"options":["Coral wire","Teal wire","Violet wire","Amber wire"],"inside":"Through the grille you can see one wire is warm: {a}.","voice":"The blueprint shows four wires. Cut the warm one. You can't feel heat from the van.","ask":"What is a place you would go back to tomorrow?"},
+   {"id":"goose","title":"The Live Goose","actor":"inside","secret":true,"options":["Hum softly","Offer a grape","Bow politely","Compliment its feathers"],"inside":"The golden goose is alive. It is looking at you.","voice":"The collector's old notes say this goose only calms if you: {a}.","ask":"Who would you call to brag about tonight?"},
+   {"id":"getaway","title":"The Getaway","actor":"voice","secret":true,"options":["Kitchen door","Rose garden","Coat room","Roof ladder"],"inside":"You can see the one unguarded way out: {a}.","voice":"Pick which exit to drive to. Your cameras just went dark.","ask":"What should we eat to celebrate?"}
+  ],
+  [
+   {"id":"clue","title":"Two Halves","actor":"voice","split":true,"options":["Lighthouse, under the stairs","Lighthouse, in the lamp room","Windmill, under the stairs","Windmill, in the lamp room"],"inside":"Your half of the note says the hiding place is at the {a1}.","voice":"Your half of the note says: {a2}. Get both halves, then set the course.","ask":"What did you notice about your partner last chapter?"},
+   {"id":"gate","title":"The Night Watch","actor":"inside","cover":true,"inside":"A watchman recognises your face. Tell him how you two know each other.","voice":"He is holding your sketch. Your partner must keep the story straight.","ask":"What is something you are quietly good at?"},
+   {"id":"lock","title":"The Weathered Lock","actor":"voice","secret":true,"options":["Turn to the moon","Turn to the fish","Turn to the key","Turn to the star"],"inside":"Scratched beside the lock is a tiny picture. It means: {a}.","voice":"You control the lock dial remotely. Which symbol?","ask":"What would your getaway song be?"},
+   {"id":"honk","title":"Goose, Again","actor":"inside","secret":true,"options":["Play dead","Sing to it","Walk backwards","Share your scarf"],"inside":"The goose remembers you. It looks offended.","voice":"You once watched the collector do this. The trick: {a}.","ask":"When did someone last surprise you kindly?"}
+  ]
+ ]
+}
