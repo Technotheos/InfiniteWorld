@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// go:embed heist/scenes.json
+//go:embed heist/scenes.json
 var heistJSON []byte
 
 type heistStep struct {
@@ -36,6 +36,7 @@ type heistCrew struct {
 	ID, Code, Cover, CoverBy, Blunder, BlockedBy string
 	Players                                      [2]string
 	Inside, Chapter, Step, Answer, Seq, Stamps   int
+	XP                                           int
 	Ready, CoverOK, Done                         bool
 	Names, Looks, Best                           map[string]string // keyed by the player they belong to / who picked
 	Misses                                       map[string]int
@@ -56,15 +57,20 @@ func registerHeist(mux *http.ServeMux) error {
 		return err
 	}
 	onRename = append(onRename, heistRename)
-	mux.HandleFunc("/api/heist", AuthMiddleware(heistHandler))
+	mux.HandleFunc("/api/heist", AuthMiddlewareLimit(32<<10, heistHandler))
 	return nil
 }
 
 // heistLoad reads saved crews once. Without PostgreSQL they live in memory only.
 func heistLoad(ctx context.Context) error {
 	pg, ok := store.(*pgStore)
-	if heist.loaded || !ok {
+	if heist.loaded {
 		return nil
+	}
+	if !ok {
+		err := heistLoadFile()
+		heist.loaded = err == nil
+		return err
 	}
 	if _, err := pg.pool.Exec(ctx, `CREATE TABLE IF NOT EXISTS heist_crews (id text PRIMARY KEY, data jsonb NOT NULL)`); err != nil {
 		return err
@@ -92,6 +98,7 @@ func heistLoad(ctx context.Context) error {
 func heistSave(ctx context.Context, c *heistCrew, remove bool) {
 	pg, ok := store.(*pgStore)
 	if !ok {
+		heistSaveFile()
 		return
 	}
 	var err error
@@ -181,7 +188,8 @@ func clipText(s string, n int) string {
 }
 
 type heistReq struct {
-	Op, ID, Value, Extra, Scene string
+	Op, ID, Value, Extra, Scene, Kind, SDP string
+	On, Mic                                bool
 }
 
 func heistHandler(w http.ResponseWriter, r *http.Request) {
@@ -267,6 +275,11 @@ func heistHandler(w http.ResponseWriter, r *http.Request) {
 
 	switch q.Op {
 	case "view":
+	case "voice", "rtc":
+		if mate == "" || !heistRTC(c, me, mate, q) {
+			writeError(w, http.StatusConflict, "Voice is not ready")
+			return
+		}
 	case "delete":
 		delete(heist.crews, c.ID)
 		heistSave(r.Context(), c, true)
@@ -290,13 +303,29 @@ func heistHandler(w http.ResponseWriter, r *http.Request) {
 			heistSave(r.Context(), c, false)
 		}
 	default:
+		step, chapterDone := c.Step, c.Done
 		if mate == "" || !c.act(q, me, mate, i, online) {
 			writeError(w, http.StatusConflict, "You can't do that right now")
 			return
 		}
+		if q.Op == "choose" && c.Step > step {
+			xp := heistSceneXP
+			if c.Misses[q.Scene] == 0 {
+				xp += heistCleanXP
+			}
+			if c.Done && !chapterDone {
+				xp += heistChapterXP
+			}
+			heistAward(r.Context(), c, me, xp)
+		}
 		heistSave(r.Context(), c, false)
 	}
-	writeJSON(w, http.StatusOK, c.view(me, online))
+	v := c.view(me, online)
+	heistVoiceView(c, me, mate, v)
+	if info, err := streakStore().StreakOf(r.Context(), me, streakDay(time.Now())); err == nil {
+		v["streak"] = info
+	}
+	writeJSON(w, http.StatusOK, v)
 }
 
 func mapValues(m map[string]*heistCrew) []*heistCrew {
@@ -418,7 +447,7 @@ func (c *heistCrew) view(me string, online bool) map[string]any {
 	mate, role := c.Players[1-i], c.role(i)
 	v := map[string]any{
 		"id": c.ID, "me": me, "mate": mate, "online": online, "role": role, "secret": heistData.Secrets[role],
-		"chapter": c.Chapter + 1, "chapters": len(heistData.Chapters), "stamps": c.Stamps, "ready": c.Ready, "done": c.Done,
+		"chapter": c.Chapter + 1, "chapters": len(heistData.Chapters), "stamps": c.Stamps, "xp": c.XP, "ready": c.Ready, "done": c.Done,
 		"names": c.Names, "looks": c.Looks, "cover": c.Cover, "coverBy": c.CoverBy, "coverOk": c.CoverOK,
 		"covers": heistData.Covers, "disguises": heistData.Disguises, "blunder": c.Blunder,
 		"seq": c.Seq, "event": c.Event, "good": c.Good, "chat": c.Chat, "notes": c.Notes,
