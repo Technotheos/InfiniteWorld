@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ClientMsgType, RtcSignal, StateView } from '../game/types';
+import { useVoice } from '../game/voice/useVoice';
+import { Poster, SceneArt } from './Art';
 import { API_URL } from '../components/authApi';
 import { Embo } from '../mascot/Embo';
 import { Jolt } from '../mascot/Jolt';
@@ -6,7 +9,10 @@ import { Sprig } from '../mascot/Sprig';
 import './goose.css';
 
 type Msg = { From: string; Text: string };
+type Voice = { On: boolean; Mic: boolean };
 type View = {
+  xp: number; streak?: { streak: number; best: number; xp: number; active_today: boolean };
+  voice: { me: Voice; mate: Voice }; signals: RtcSignal[] | null;
   id: string; me: string; mate: string; online: boolean; role: 'inside' | 'voice'; secret: string; code?: string;
   chapter: number; chapters: number; stamps: number; ready: boolean; done: boolean;
   names: Record<string, string>; looks: Record<string, string>; cover: string; coverBy: string; coverOk: boolean;
@@ -17,12 +23,16 @@ type View = {
 type Crew = { id: string; mate: string; chapter: number; stamps: number };
 
 export default function GooseJob({ token, onLeave }: { token: string; onLeave: () => void }) {
-  const [id, setId] = useState('');
+  const [id, setId] = useState(() => localStorage.getItem('gj-crew') ?? '');
+  const rtc = useRef<((s: RtcSignal) => void) | null>(null);
+  const onRtc = useCallback((fn: (s: RtcSignal) => void) => { rtc.current = fn; return () => { rtc.current = null; }; }, []);
+  // Every server answer goes through here, so no voice signal is lost.
+  const apply = useCallback((d: View) => { setV(d); d.signals?.forEach((s) => rtc.current?.(s)); }, []);
   const [v, setV] = useState<View | null>(null);
   const [crews, setCrews] = useState<Crew[]>([]);
   const [error, setError] = useState('');
 
-  const call = useCallback(async (body: Record<string, string>) => {
+  const call = useCallback(async (body: Record<string, unknown>) => {
     const res = await fetch(`${API_URL}/api/heist`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -33,7 +43,7 @@ export default function GooseJob({ token, onLeave }: { token: string; onLeave: (
     return data;
   }, [token]);
 
-  const close = useCallback(() => { setId(''); setV(null); }, []);
+  const close = useCallback(() => { localStorage.removeItem('gj-crew'); setId(''); setV(null); }, []);
 
   const send = async (op: string, value = '', extra = '') => {
     try {
@@ -41,29 +51,30 @@ export default function GooseJob({ token, onLeave }: { token: string; onLeave: (
       const data = await call({ op, id, value, extra, scene: v?.scene?.id ?? '' });
       if (data.gone) close();
       else if (op === 'create' || op === 'join') setId(data.id);
-      else setV(data);
+      else apply(data);
     } catch (e) { setError((e as Error).message); }
   };
 
   // Poll the private view. A dropped connection simply resumes here.
   useEffect(() => {
     if (!id) { call({ op: 'list' }).then((d) => setCrews(d.crews)).catch((e) => setError(e.message)); return; }
+    localStorage.setItem('gj-crew', id);
     let live = true;
     let timer = 0;
     const tick = async () => {
       try {
         const data = await call({ op: 'view', id });
-        if (live) { setV(data); setError(''); }
+        if (live) { apply(data); setError(''); }
       } catch (e) {
         if (!live) return;
         setError((e as Error).message);
         if ((e as { status?: number }).status === 404) return close();
       }
-      if (live) timer = window.setTimeout(tick, 2500);
+      if (live) timer = window.setTimeout(tick, 1500);
     };
     void tick();
     return () => { live = false; window.clearTimeout(timer); };
-  }, [id, call, close]);
+  }, [id, call, close, apply]);
 
   return (
     <main className={`gj ${v?.ready && !v.done ? `gj-${v.role}` : ''}`}>
@@ -73,8 +84,41 @@ export default function GooseJob({ token, onLeave }: { token: string; onLeave: (
       </header>
       {error && <p role="alert" className="gj-error">{error}</p>}
       {!id && <Door crews={crews} send={send} open={setId} />}
-      {v && <Job v={v} send={send} />}
+      {v && (
+        <>
+          <Talk key={v.id} v={v} onRtc={onRtc} post={(body) => { call({ ...body, id }).then(apply).catch((e) => setError(e.message)); }} />
+          <Job v={v} send={send} />
+        </>
+      )}
     </main>
+  );
+}
+
+function Talk({ v, post, onRtc }: { v: View; post: (b: Record<string, unknown>) => void; onRtc: (fn: (s: RtcSignal) => void) => () => void }) {
+  const state = useMemo(() => {
+    const player = (name: string, x: Voice, connected: boolean) => ({ name, connected, voice: { on: x.On, mic: x.Mic, cam: false } });
+    return { map: { voice: true }, you: v.me, players: [player(v.me, v.voice.me, true), player(v.mate, v.voice.mate, v.online)] } as unknown as StateView;
+  }, [v.me, v.mate, v.online, v.voice.me.On, v.voice.me.Mic, v.voice.mate.On, v.voice.mate.Mic]);
+  const send = (type: ClientMsgType, payload?: unknown) => {
+    const p = (payload ?? {}) as Record<string, unknown>;
+    if (type === 'voice') post({ op: 'voice', on: p.on, mic: p.mic });
+    if (type === 'rtc') post({ op: 'rtc', kind: p.kind, sdp: p.sdp });
+  };
+  const voice = useVoice({ state, send, onRtc });
+  if (!v.mate || !voice.supported) return null;
+  return (
+    <div className="gj-row gj-voicebar">
+      {!voice.joined ? (
+        <button disabled={voice.busy} onClick={() => void voice.join()}>{voice.canSend ? 'Join voice' : 'Listen in'}</button>
+      ) : (
+        <>
+          <button aria-pressed={voice.mic} onClick={voice.toggleMic}>{voice.mic ? 'Mute mic' : 'Unmute mic'}</button>
+          <button onClick={voice.leave}>Leave voice</button>
+        </>
+      )}
+      {voice.audioBlocked && <button onClick={voice.enableAudio}>Tap for sound</button>}
+      <span role="status">{voice.error ?? (v.voice.mate.On ? `Partner is in voice${voice.speaking[v.mate] ? ', talking' : ''}` : 'Partner is not in voice')}</span>
+    </div>
   );
 }
 
@@ -129,6 +173,11 @@ function Job({ v, send }: { v: View; send: Send }) {
         Chapter {v.chapter}. You are {who(v.me)}, {v.role === 'inside' ? 'the Inside' : 'the Voice'}. Partner: {who(v.mate)},{' '}
         {v.online ? 'connected' : 'away (the job waits)'}.
       </p>
+      <p className="gj-xp">
+        <span>Crew XP {v.xp}</span>
+        {v.streak && <><span>Your XP {v.streak.xp}</span><span>🔥 {v.streak.streak}-day streak (best {v.streak.best})</span>
+          {!v.streak.active_today && <span>Clear a move to count today</span>}</>}
+      </p>
       {v.event && <p key={v.seq} className={`gj-flash ${v.good ? '' : 'bad'}`} role="status">{v.event}</p>}
 
       {!v.ready && (
@@ -158,6 +207,7 @@ function Job({ v, send }: { v: View; send: Send }) {
 
       {v.scene && (
         <section key={v.scene.id} className="gj-scene">
+          <SceneArt scene={v.scene.id} role={v.role} />
           <h2>{v.scene.title}</h2>
           <p>{v.scene.text}</p>
           {v.scene.options.length ? (
@@ -177,6 +227,7 @@ function Job({ v, send }: { v: View; send: Send }) {
       {v.done && (
         <section className="gj-poster">
           <h2>Wanted</h2>
+          <Poster />
           <p>{who(v.me)} and {who(v.mate)}, for the theft of one golden goose.</p>
           <p>“{v.cover}”</p>
           <p aria-label={`${v.stamps} stamps`}>{Array.from({ length: v.stamps }, (_, i) => <span key={i} className="gj-stamp">Chapter {i + 1}</span>)}</p>
